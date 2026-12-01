@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "2 dic 2026 · PDF e Word sul telefono: file pronto da condividere, Copia testo";
+window.APP_VER = "2 dic 2026 (2) · Condividi manda il PDF come file (anche su WhatsApp)";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -1773,14 +1773,21 @@ function pannelloFile(titolo, testo, bottoni){
   return v;
 }
 function consegnaFile(blob, nome, tipo, inner){
-  let file = null; try{ file = new File([blob], nome, {type: tipo}); }catch(e){}
+  let file = null; try{ file = new File([blob], nome, {type: tipo, lastModified: Date.now()}); }catch(e){}
   let condivisibile = false;
-  try{ condivisibile = !!(SU_TOCCO && file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
-  if(!condivisibile){ scaricaFile(blob, nome); return; }
-  pannelloFile(tipo === 'application/pdf' ? 'PDF pronto' : 'File Word pronto', nome, [
-    {t:'Condividi', primario:true, resta:true, f:()=>{ navigator.share({files:[file], title:nome}).catch(()=>{}); }},
+  try{ condivisibile = !!(file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+  if(!SU_TOCCO){ scaricaFile(blob, nome); return; }
+  const titolo = tipo === 'application/pdf' ? 'PDF pronto' : 'File Word pronto';
+  const v = pannelloFile(titolo, condivisibile ? nome : nome + ' — questo telefono non lascia condividere file dall’app: tocca Apri e poi il tasto Condividi.', [
+    ...(condivisibile ? [{t:'Condividi', primario:true, resta:true, f:(bt)=>{
+      // SOLO il file: su iPhone, se insieme al file si manda anche un titolo o un testo, WhatsApp e altre app prendono il testo e scartano il file
+      navigator.share({files:[file]}).catch(e=>{
+        if(e && e.name === 'AbortError') return;                 // hai chiuso tu il menu
+        const p = v.querySelector('p'); if(p) p.textContent = 'Condivisione non riuscita (' + ((e && (e.name + ': ' + e.message)) || 'errore') + '). Prova con Apri e poi il tasto Condividi.';
+      });
+    }}] : []),
     ...(inner ? [{t:'Copia testo', resta:true, f:(b)=>copiaTesto(inner, b)}] : []),
-    {t:'Apri', f:()=>{ const u = URL.createObjectURL(blob); if(!window.open(u, '_blank')) scaricaFile(blob, nome); setTimeout(()=>URL.revokeObjectURL(u), 120000); }}
+    {t:'Apri', primario:!condivisibile, f:()=>{ const u = URL.createObjectURL(blob); if(!window.open(u, '_blank')) location.assign(u); setTimeout(()=>URL.revokeObjectURL(u), 300000); }}
   ]);
 }
 
