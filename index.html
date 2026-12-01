@@ -68,6 +68,7 @@
   .pl-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
   .pl-top .pl-iconbtn{background:transparent;border:1px solid rgba(255,255,255,.32);color:#fff;width:34px;height:34px;border-radius:8px;display:grid;place-items:center}
   .pl-top .pl-iconbtn:hover{background:rgba(255,255,255,.14)}
+  .pl-top .pl-iconbtn.pl-offline{background:#f2c94c;border-color:#f2c94c;color:#5c4210}
   .pl-top .pl-newbtn{background:#fff;color:var(--brand-dark);border:none;border-radius:8px;padding:8px 13px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px}
   .pl-me{background:none;border:none;padding:0;display:flex}
   .pl-main{flex:1;min-height:0;overflow-y:auto;padding:18px 22px 26px;display:flex;flex-direction:column}
@@ -679,7 +680,7 @@ const NOTIFY_URL = "https://proloco-notifiche.davide-lodi69.workers.dev/";
 const VAPID_KEY = "BPYLNk7LJoBDFeQRNNoVXqBBULoXztMNhzbbtqSmQMuxG07cTyOKERDK30COlNYdfEOAdCR91JtD3PTMANhsuZI";
 const ENTE = "Pro Loco Fabbrico";
 // versione dell'app: ad ogni pubblicazione va aggiornata insieme a version.json
-const APP_VERSION = "2026.11.15-2";
+const APP_VERSION = "2026.12.01-1";
 
 /* ===================================================================== */
 const CONFIGURATO = !!firebaseConfig.apiKey && !/INCOLLA/i.test(firebaseConfig.apiKey);
@@ -689,6 +690,8 @@ if (CONFIGURATO && window.firebase) {
   firebase.initializeApp(firebaseConfig);
   auth = firebase.auth();
   db = firebase.firestore();
+  // copia dei dati sul dispositivo: senza rete si vede l'ultima versione e le modifiche partono al ritorno della connessione
+  try { db.enablePersistence({ synchronizeTabs: true }).catch(e => console.warn("Dati offline non disponibili", e && e.code)); } catch (e) {}
 }
 const { useState, useEffect, useRef, useMemo, useCallback } = React;
 
@@ -822,17 +825,29 @@ function creaArchivioLocale() {
   };
 }
 
+// Con la copia offline Firestore conferma una scrittura solo quando arriva al server: senza rete resterebbe appesa.
+// Qui si aspetta al massimo un attimo; la modifica è già visibile sul telefono e parte da sola quando torna la rete.
+// Un rifiuto tardivo (es. permessi) arriva comunque all'utente con un avviso.
+let scrittureInSospeso = 0;
+function attendiScrittura(pr) {
+  let finito = false;
+  scrittureInSospeso++;
+  pr.then(() => {}, e => { if (finito) window.dispatchEvent(new CustomEvent("plf-errore-scrittura", { detail: (e && (e.code || e.message)) || "errore" })); })
+    .finally(() => { scrittureInSospeso--; });
+  return Promise.race([pr, new Promise(r => setTimeout(r, navigator.onLine === false ? 0 : 2500))]).finally(() => { finito = true; });
+}
 function creaArchivioFirestore() {
   return {
     subscribe(c, cb, onErr) {
       return db.collection(c).onSnapshot(s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.warn(c, e); cb([]); onErr && onErr(e); });
     },
-    watchDoc(c, id, cb) { return db.collection(c).doc(id).onSnapshot(s => cb(s.exists ? { id: s.id, ...s.data() } : null), () => cb(null)); },
-    async add(c, v) { const r = await db.collection(c).add(pulisci(v)); return r.id; },
-    set: (c, id, v) => db.collection(c).doc(id).set(pulisci(v)),
-    update: (c, id, p) => db.collection(c).doc(id).set(pulisci(p), { merge: true }),
-    replace: (c, id, p) => db.collection(c).doc(id).update(pulisci(p)),
-    del: (c, id) => db.collection(c).doc(id).delete(),
+    // senza rete e senza copia sul telefono non si conclude "non esiste": si aspetta il server
+    watchDoc(c, id, cb) { return db.collection(c).doc(id).onSnapshot({ includeMetadataChanges: true }, s => { if (!s.exists && s.metadata.fromCache) return; cb(s.exists ? { id: s.id, ...s.data() } : null); }, () => cb(null)); },
+    async add(c, v) { const r = db.collection(c).doc(); await attendiScrittura(r.set(pulisci(v))); return r.id; },
+    set: (c, id, v) => attendiScrittura(db.collection(c).doc(id).set(pulisci(v))),
+    update: (c, id, p) => attendiScrittura(db.collection(c).doc(id).set(pulisci(p), { merge: true })),
+    replace: (c, id, p) => attendiScrittura(db.collection(c).doc(id).update(pulisci(p))),
+    del: (c, id) => attendiScrittura(db.collection(c).doc(id).delete()),
     async getDoc(c, id) { const s = await db.collection(c).doc(id).get(); return s.exists ? { id: s.id, ...s.data() } : null; },
   };
 }
@@ -890,6 +905,7 @@ getSw();
 async function avvisaSubito(evento, id, extra) {
   if (DEMO || !NOTIFY_URL || !auth || !auth.currentUser || !id) return;
   try {
+    if (db) await db.waitForPendingWrites(); // offline: aspetta il ritorno della rete
     const idToken = await auth.currentUser.getIdToken();
     fetch(NOTIFY_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ idToken, evento, id, ...(extra || {}) }), keepalive: true }).catch(() => {});
   } catch (e) {}
@@ -902,6 +918,7 @@ function Icon({ name, size = 18, style }) {
   const c = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", style };
   switch (name) {
     case "plus": return <svg {...c}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
+    case "offline": return <svg {...c}><line x1="2" y1="2" x2="22" y2="22" /><path d="M8.5 16.5a5 5 0 0 1 7 0" /><path d="M2 8.82a15 15 0 0 1 4.17-2.65" /><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" /><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" /><path d="M5 12.86a10 10 0 0 1 5.17-2.69" /><line x1="12" y1="20" x2="12.01" y2="20" /></svg>;
     case "x": return <svg {...c}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>;
     case "check": return <svg {...c}><polyline points="20 6 9 17 4 12" /></svg>;
     case "left": return <svg {...c}><polyline points="15 18 9 12 15 6" /></svg>;
@@ -1008,12 +1025,15 @@ function App() {
   const [s, setS] = useState({ fase: "carico" });
   useEffect(() => {
     if (DEMO) { setS({ fase: "ok", uid: "demo-admin" }); return; }
-    return auth.onAuthStateChanged(async (u) => {
+    let utente = null;
+    const controlla = async (u) => {
+      utente = u;
       if (!u) { setS({ fase: "login" }); return; }
       try {
         let p = await store.getDoc("utenti", u.uid);
         const mail = (u.email || "").toLowerCase();
-        if (!p && ADMIN_EMAILS.map(x => x.toLowerCase()).includes(mail)) {
+        // il profilo dell'amministratore si crea solo se il server conferma che non c'è (mai da una copia offline)
+        if (!p && ADMIN_EMAILS.map(x => x.toLowerCase()).includes(mail) && (await db.collection("utenti").doc(u.uid).get({ source: "server" })).exists === false) {
           const nuovo = { nome: mail.split("@")[0], email: mail, ruolo: "admin", incarico: "Presidente", colore: PALETTE[0], attivo: true, creatoIl: ora() };
           await store.set("utenti", u.uid, nuovo); p = { id: u.uid, ...nuovo };
         }
@@ -1021,9 +1041,15 @@ function App() {
         if (p.attivo === false) { setS({ fase: "bloccato", motivo: "Il tuo account è stato disattivato. Contatta l'amministratore." }); return; }
         setS({ fase: "ok", uid: u.uid });
       } catch (e) {
+        if (e && e.code === "unavailable") { setS({ fase: "bloccato", offline: true, motivo: "Sei offline e su questo dispositivo non c'è ancora una copia dei dati. Apri l'app una volta con la connessione: da lì in poi funziona anche senza rete." }); return; }
         setS({ fase: "bloccato", motivo: "Non riesco a leggere il tuo profilo (" + (e.code || e.message) + "). Controlla le regole di Firestore." });
       }
-    });
+    };
+    // tornata la rete, se ero fermo per mancanza di dati riprovo da solo
+    const riprova = () => setS(x => { if (x.offline && utente) controlla(utente); return x; });
+    window.addEventListener("online", riprova);
+    const stop = auth.onAuthStateChanged(controlla);
+    return () => { stop(); window.removeEventListener("online", riprova); };
   }, []);
   if (s.fase === "carico") return <div className="pl-center">Carico…</div>;
   if (s.fase === "login") return <Login />;
@@ -1127,7 +1153,21 @@ function Shell({ uid }) {
   const [editing, setEditing] = useState(null);
   const [manage, setManage] = useState(null);
   const [toast, setToast] = useState(null);
-  const avviso = useCallback((msg, tipo) => { setToast({ msg, tipo }); setTimeout(() => setToast(null), 2800); }, []);
+  const toastTimer = useRef(null);
+  const avviso = useCallback((msg, tipo, durata) => { setToast({ msg, tipo }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), durata || 2800); }, []);
+  // offline: un avviso quando cade la rete e uno quando torna, poi resta solo una piccola icona in alto
+  const [offline, setOffline] = useState(() => navigator.onLine === false);
+  const MSG_OFFLINE = "Sei offline: vedi i dati salvati sul telefono. Puoi lavorare lo stesso, le modifiche partono quando torna la rete.";
+  useEffect(() => {
+    const giu = () => { setOffline(true); avviso(MSG_OFFLINE, null, 5000); };
+    const su = () => {
+      setOffline(false);
+      if (scrittureInSospeso > 0 && db) { avviso("Rete tornata: invio le modifiche fatte offline…", null, 4000); db.waitForPendingWrites().then(() => avviso("Modifiche fatte offline salvate ✓")).catch(() => {}); }
+    };
+    const err = (e) => avviso("Una modifica non è stata salvata (" + e.detail + "). Riprova.", "error", 6000);
+    window.addEventListener("offline", giu); window.addEventListener("online", su); window.addEventListener("plf-errore-scrittura", err);
+    return () => { window.removeEventListener("offline", giu); window.removeEventListener("online", su); window.removeEventListener("plf-errore-scrittura", err); };
+  }, [avviso]);
   // segno l'accesso (al massimo una volta ogni 10 minuti) e se su questo telefono le notifiche sono attive
   useEffect(() => {
     if (DEMO) return;
@@ -1277,6 +1317,7 @@ function Shell({ uid }) {
           {VISTE.map(([v, l, ic]) => <button key={v} className={vista === v ? "on" : ""} onClick={() => setVista(v)}><Icon name={ic} size={15} />{l}{v === "promemoria" && promApertiMiei > 0 && <span style={{ fontSize: 10.5, background: vista === v ? "var(--brand)" : "#fff", color: vista === v ? "#fff" : "var(--brand)", borderRadius: 999, padding: "0 6px", fontWeight: 700 }}>{promApertiMiei}</span>}</button>)}
         </nav>
         <div className="pl-actions">
+          {offline && <button className="pl-iconbtn pl-offline" title="Sei offline" aria-label="Sei offline" onClick={() => avviso(MSG_OFFLINE, null, 5000)}><Icon name="offline" size={17} /></button>}
           <button className="pl-newbtn" onClick={() => nuova()}><Icon name="plus" size={16} /><span className="hide-sm">Nuova attività</span></button>
           <button className="pl-iconbtn hide-sm" title="Impostazioni" onClick={() => setManage("profilo")}><Icon name="settings" size={17} /></button>
           <button className="pl-me" title={`${me.nome} · impostazioni`} onClick={() => setManage("profilo")}><Avatar u={me} size={32} /></button>
