@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "28 nov 2026 · funziona anche offline: documenti sul telefono, modifiche inviate al ritorno della rete";
+window.APP_VER = "2 dic 2026 · PDF e Word sul telefono: file pronto da condividere, Copia testo";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -902,6 +902,18 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 .offline-barra{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:200;max-width:calc(100vw - 24px);background:#5c4210;color:#fff;
   font-size:13px;line-height:1.35;padding:8px 14px;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center}
 .offline-barra.invio{background:#165689}
+
+.pannello-file{position:fixed;inset:0;z-index:300;background:rgba(15,25,35,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.pannello-file .box{background:#fff;border-radius:14px;padding:18px 18px 14px;width:100%;max-width:420px;box-shadow:0 18px 50px rgba(0,0,0,.3);margin-bottom:max(8px, env(safe-area-inset-bottom))}
+.pannello-file h3{margin:0 0 4px;font-size:17px}
+.pannello-file p{margin:0 0 14px;color:var(--muted);font-size:13.5px;line-height:1.4;word-break:break-word}
+.pannello-file .az{display:flex;flex-direction:column;gap:8px}
+.pannello-file button{font:inherit;font-size:15px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:12px}
+.pannello-file button.primario{background:var(--accent);border-color:var(--accent);color:#fff}
+.pannello-file button.chiudi{border:0;color:var(--muted);font-weight:500}
+@media(min-width:700px){ .pannello-file{align-items:center} }
+.avviso-breve{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:310;background:#16202b;color:#fff;padding:9px 16px;border-radius:20px;font-size:13.5px;transition:opacity .5s}
+.avviso-breve.via{opacity:0}
 </style>
 </head>
 <body>
@@ -1636,6 +1648,7 @@ async function pdfHd(nome, contenuto, o){
   const host = document.createElement('div');
   host.style.cssText = `position:absolute;left:-30000px;top:0;width:${largPx}px;background:#fff;z-index:-1`;
   host.innerHTML = `<div class="pdfdoc">${contenuto}</div>`;
+  host.setAttribute('data-pdf-host', '1');
   document.body.appendChild(host);
   try{
     // aspetto immagini e caratteri, altrimenti escono vuoti o con il carattere sbagliato
@@ -1645,7 +1658,20 @@ async function pdfHd(nome, contenuto, o){
 
     const tagli = calcolaTagli(host, altPx);
 
-    const scala = PDF_DPI / 96;
+    /* la "fotografia" avviene in una finestra nascosta: sul telefono era larga come lo schermo e Safari
+       ingrandiva il testo che non ci stava (pagine sfasate e tagliate a destra). Ora è larga come un computer,
+       l'ingrandimento è spento e, se l'impaginazione esce comunque diversa, mi fermo invece di dare un PDF sbagliato. */
+    const altOrig = host.getBoundingClientRect().height;
+    let sfasato = false;
+    const nellaCopia = (doc) => {
+      try{
+        doc.documentElement.style.webkitTextSizeAdjust = 'none'; doc.documentElement.style.textSizeAdjust = 'none';
+        if(doc.body){ doc.body.style.webkitTextSizeAdjust = 'none'; doc.body.style.textSizeAdjust = 'none'; }
+        const h = doc.querySelector('[data-pdf-host]');
+        if(h){ const r = h.getBoundingClientRect(); if(Math.abs(r.height - altOrig) > altOrig * 0.02 + 6 || h.scrollWidth > largPx + 6) sfasato = true; }
+      }catch(e){}
+    };
+    const scala = (SU_TOCCO ? 300 : PDF_DPI) / 96;           // sul telefono 300 dpi: meno memoria, nitido lo stesso
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ unit:'mm', format:'a4', orientation:'portrait', compress:true });
     for(let i = 0; i < tagli.length; i++){
@@ -1653,13 +1679,17 @@ async function pdfHd(nome, contenuto, o){
       const alt = Math.max(1, b - a);
       const c = await window.html2canvas(host, {
         scale: scala, useCORS: true, backgroundColor:'#ffffff', logging:false,
-        x: 0, y: a, width: largPx, height: alt          // x e y sono relativi al contenitore
+        x: 0, y: a, width: largPx, height: alt,         // x e y sono relativi al contenitore
+        windowWidth: Math.max(1280, largPx + 200), windowHeight: Math.max(1600, altPx + 200), onclone: nellaCopia
       });
+      if(sfasato) throw new Error('impaginazione sfasata');
       if(i === 0 && canvasVuoto(c)) throw new Error('pagina generata vuota');
       if(i > 0) pdf.addPage();
-      pdf.addImage(c.toDataURL('image/png'), 'PNG', mL, mT, largMm, alt / pxMm, undefined, 'FAST');
+      if(SU_TOCCO) pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', mL, mT, largMm, alt / pxMm, undefined, 'FAST');
+      else pdf.addImage(c.toDataURL('image/png'), 'PNG', mL, mT, largMm, alt / pxMm, undefined, 'FAST');
+      c.width = c.height = 0;                          // libero subito la memoria (sul telefono è poca)
     }
-    pdf.save(nome);
+    return pdf;
   } finally {
     host.remove();
   }
@@ -1667,7 +1697,6 @@ async function pdfHd(nome, contenuto, o){
 
 async function exportPdf(title, inner, filename, fmt){
   const o = fmt || FORMATO_DEF;
-  if(SU_IOS) return apriPerStampa(title, inner, o);       // prima di qualsiasi attesa: Safari apre la scheda solo se nasce dal tocco
   if(o.pdf === 'nitido'){          // testo vero: lo produce il browser, con il suo pannello di stampa
     printFallback(title, inner, o);
     return true;
@@ -1684,12 +1713,19 @@ async function exportPdf(title, inner, filename, fmt){
 
     const contenuto = preparaPerPdf(inner);
 
-    await pdfHd(nome, contenuto, o);
+    const pdf = await pdfHd(nome, contenuto, o);
+    consegnaFile(pdf.output('blob'), nome, 'application/pdf', inner);
     return true;
   }catch(e){
     console.error('PDF diretto non riuscito:', e);
-    alert('Non sono riuscito a generare il PDF direttamente. Apro la stampa: da lì scegli "Salva come PDF".');
-    printFallback(title, inner, o);
+    if(SU_TOCCO){                                   // la stampa va aperta da un tocco: la propongo in un pannello
+      pannelloFile('PDF non riuscito', 'Su questo dispositivo il PDF diretto non è venuto bene. Apri la versione da stampare: Condividi → Stampa, poi di nuovo Condividi → Salva su File.', [
+        {t:'Apri versione da stampare', primario:true, f:()=>apriPerStampa(title, inner, o)},
+        {t:'Copia testo', resta:true, f:(b)=>copiaTesto(inner, b)}]);
+    } else {
+      alert('Non sono riuscito a generare il PDF direttamente. Apro la stampa: da lì scegli "Salva come PDF".');
+      printFallback(title, inner, o);
+    }
     return false;
   }
 }
@@ -1702,11 +1738,104 @@ function exportWord(filename, title, inner, fmt){
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
 <style>@page{size:A4;margin:${m[0]}mm ${m[1]}mm}${printCss(o)}</style></head><body>${inner}</body></html>`;
   const blob = new Blob(['\ufeff', html], {type:'application/msword'});
+  consegnaFile(blob, (filename.replace(/[^\w\sàèéìòù\-]/gi,'').trim() || 'documento') + '.doc', 'application/msword', inner);
+}
+
+/* ═══════════ consegna dei file: sul telefono si condividono (WhatsApp, Mail, Salva su File…), sul computer si scaricano ═══════════ */
+const SU_TOCCO = SU_IOS || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+function scaricaFile(blob, nome){
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename.replace(/[^\w\sàèéìòù\-]/gi,'').trim() + '.doc';
+  a.href = URL.createObjectURL(blob); a.download = nome;
   document.body.appendChild(a); a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();}, 500);
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function avviso(testo){
+  const t = document.createElement('div'); t.className = 'avviso-breve'; t.textContent = testo;
+  document.body.appendChild(t); setTimeout(()=>t.classList.add('via'), 1800); setTimeout(()=>t.remove(), 2400);
+}
+/* un pannello semplice fuori da React: i pulsanti sono tocchi veri, così il telefono lascia condividere e aprire */
+function pannelloFile(titolo, testo, bottoni){
+  const v = document.createElement('div'); v.className = 'pannello-file';
+  const box = document.createElement('div'); box.className = 'box';
+  const h = document.createElement('h3'); h.textContent = titolo; box.appendChild(h);
+  if(testo){ const p = document.createElement('p'); p.textContent = testo; box.appendChild(p); }
+  const az = document.createElement('div'); az.className = 'az';
+  const chiudi = () => v.remove();
+  bottoni.forEach(x=>{
+    const b = document.createElement('button'); b.textContent = x.t; if(x.primario) b.className = 'primario';
+    b.onclick = () => { try{ x.f(b); }catch(e){} if(!x.resta) chiudi(); };
+    az.appendChild(b);
+  });
+  const c = document.createElement('button'); c.textContent = 'Chiudi'; c.className = 'chiudi'; c.onclick = chiudi; az.appendChild(c);
+  box.appendChild(az); v.appendChild(box);
+  v.addEventListener('click', e=>{ if(e.target === v) chiudi(); });
+  document.body.appendChild(v);
+  return v;
+}
+function consegnaFile(blob, nome, tipo, inner){
+  let file = null; try{ file = new File([blob], nome, {type: tipo}); }catch(e){}
+  let condivisibile = false;
+  try{ condivisibile = !!(SU_TOCCO && file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+  if(!condivisibile){ scaricaFile(blob, nome); return; }
+  pannelloFile(tipo === 'application/pdf' ? 'PDF pronto' : 'File Word pronto', nome, [
+    {t:'Condividi', primario:true, resta:true, f:()=>{ navigator.share({files:[file], title:nome}).catch(()=>{}); }},
+    ...(inner ? [{t:'Copia testo', resta:true, f:(b)=>copiaTesto(inner, b)}] : []),
+    {t:'Apri', f:()=>{ const u = URL.createObjectURL(blob); if(!window.open(u, '_blank')) scaricaFile(blob, nome); setTimeout(()=>URL.revokeObjectURL(u), 120000); }}
+  ]);
+}
+
+/* il documento come testo semplice, da incollare su WhatsApp o in una mail */
+function testoDaHtml(html){
+  const NL = '\n';
+  const c = document.createElement('div'); c.innerHTML = html;
+  const togli = el => el.parentNode && el.parentNode.removeChild(el);
+  const comeTesto = (el, righe) => { const p = document.createElement('p'); p.textContent = righe.join(NL); p.style.whiteSpace = 'pre-wrap'; el.parentNode.replaceChild(p, el); };
+  c.querySelectorAll('p.cal-legenda, style, script').forEach(togli);
+  const conElenco = !!c.querySelector('table.cal-elenco');
+  c.querySelectorAll('table.cal-griglia').forEach(t=>{
+    if(conElenco){ togli(t); return; }
+    const mese = (t.querySelector('.cg-mese') || {}).textContent || '', nome = mese.split(' ')[0];
+    const r = [mese.toUpperCase()];
+    t.querySelectorAll('td.cg-g').forEach(td=>{
+      if(td.classList.contains('fuori')) return;
+      const n = ((td.querySelector('.cg-n') || {}).textContent || '').replace('★','').trim();
+      td.querySelectorAll('.cg-v').forEach(v=>r.push(n + ' ' + nome + ' — ' + (v.getAttribute('data-t') || v.textContent.replace('■','').trim())));
+    });
+    if(r.length < 2) r.push('nessuna uscita');
+    comeTesto(t, r);
+  });
+  c.querySelectorAll('table').forEach(t=>{
+    t.querySelectorAll('br').forEach(br=>br.parentNode.replaceChild(document.createTextNode(' '), br));
+    const r = [];
+    t.querySelectorAll('tr').forEach(tr=>{
+      const celle = [];
+      tr.querySelectorAll('th,td').forEach(x=>{ const v = x.textContent.split('■').join('').replace(/\s+/g,' ').trim(); if(v) celle.push(v); });
+      if(celle.length) r.push(celle.join(' · '));
+    });
+    comeTesto(t, r);
+  });
+  c.querySelectorAll('li').forEach(li=>{ if(li.firstChild) li.insertBefore(document.createTextNode('• '), li.firstChild); });
+  c.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;white-space:normal';
+  document.body.appendChild(c);
+  const s = c.innerText;
+  c.remove();
+  return s.replace(/\n{3,}/g, NL + NL).trim();
+}
+function copiaTesto(inner, bottone){
+  const s = testoDaHtml(inner);
+  const fatto = () => {
+    if(bottone){ const t0 = bottone.textContent; bottone.textContent = '✓ Copiato'; setTimeout(()=>{ bottone.textContent = t0; }, 2200); }
+    else avviso('Testo copiato: incollalo dove vuoi');
+  };
+  const vecchio = () => {
+    const t = document.createElement('textarea'); t.value = s; t.setAttribute('readonly', '');
+    t.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(t);
+    t.focus(); t.setSelectionRange(0, s.length);
+    let ok = false; try{ ok = document.execCommand('copy'); }catch(e){}
+    t.remove();
+    if(ok) fatto(); else alert('Non riesco a copiare da qui.');
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(fatto, vecchio); else vecchio();
 }
 
 
@@ -9645,6 +9774,7 @@ function App(){
           <span className="spacer"></span>
           <span className="saved">{salvato}</span>
           <button className="btn sm hide-mobile" onClick={()=>setAnteprima(true)} title="Vedi le pagine e sistemale per la stampa">Anteprima</button>
+          <button className="btn sm hide-mobile" onClick={()=>copiaTesto(inner())} title="Copia il documento come testo semplice, da incollare su WhatsApp o in una mail">Copia testo</button>
           <button className="btn sm hide-mobile" onClick={()=>exportWord(fname, doc.titolo||'Documento', inner(), fmt)}>Word</button>
           <button className="btn sm hide-mobile" disabled={pdfBusy} onClick={async()=>{
             setPdfBusy(true);
@@ -9665,6 +9795,7 @@ function App(){
                 <button className="solo-mobile" disabled={pdfBusy} onClick={async()=>{ setMenuOpen(false); setPdfBusy(true);
                   await exportPdf(doc.titolo||'Documento', inner(), fname, fmt); setPdfBusy(false); }}>Esporta PDF</button>
                 <button className="solo-mobile" onClick={()=>{setMenuOpen(false); exportWord(fname, doc.titolo||'Documento', inner(), fmt);}}>Esporta Word</button>
+                <button className="solo-mobile" onClick={()=>{setMenuOpen(false); copiaTesto(inner());}}>Copia testo</button>
                 <button onClick={()=>{setMenuOpen(false); setModalStorico(true);}}>Versioni precedenti…</button>
                 <button onClick={()=>{setMenuOpen(false); setModalFmt(true);}}>Formato export…</button>
                 <button onClick={()=>{setMenuOpen(false); duplicaDoc();}}>Duplica</button>
