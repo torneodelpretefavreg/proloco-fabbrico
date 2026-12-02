@@ -623,7 +623,11 @@ const EXTRA_APPS = [
   { icon:"📝", name:"Piani e appunti",
     desc:"Piani, riunioni e appunti: calendario dei contenuti e fogli di calcolo.",
     url:"https://torneodelpretefavreg.github.io/proloco-fabbrico/piani/",
-    tags:["Appunti","Riunioni"], group:"Pro Loco Fabbrico", locked:true }
+    tags:["Appunti","Riunioni"], group:"Pro Loco Fabbrico", locked:true },
+  { icon:"📦", name:"Inventory",
+    desc:"Ordini ai fornitori, magazzino Futsal e Pro Loco, marginalità dei prodotti.",
+    url:"https://torneodelpretefavreg.github.io/inventory/",
+    tags:["Magazzino","Ordini"], group:"Pro Loco Fabbrico", locked:true }
 ];
 
 const K_APPS  = "proloco_apps_v1";
@@ -965,9 +969,9 @@ function startSync(){
     const v = snap.exists ? snap.data() : null;
     const localRec = readJSON(K_APPS, null);
 
-    if(v && v.list && (v.mig || 0) < 5 && !cached){
+    if(v && v.list && (v.mig || 0) < 6 && !cached){
       // aggiornamento una tantum: la Cassa passa alla nuova app multi-evento,
-      // poi aggiungo Cassa e Vigilia se mancano
+      // poi aggiungo le app di EXTRA_APPS che mancano (Cassa, Vigilia, Piani, Inventory)
       // e la card della Cassa prende nome, descrizione ed etichette della nuova CassaPro
       const nuovaCassa = EXTRA_APPS[0];
       apps = v.list.map(function(a){
@@ -1032,7 +1036,7 @@ function startSync(){
 }
 
 function saveApps(){
-  const rec = {list:apps, ts:Date.now(), mig:5};
+  const rec = {list:apps, ts:Date.now(), mig:6};
   localStorage.setItem(K_APPS, JSON.stringify(rec));
   if(ref) ref.doc("apps").set(clean(rec)).catch(function(err){
     toast("Programmi non salvati sul database: " + (err && err.message ? err.message : "errore"));
