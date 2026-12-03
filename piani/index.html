@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "2 dic 2026 (2) · Condividi manda il PDF come file (anche su WhatsApp)";
+window.APP_VER = "3 dic 2026 · sul telefono si torna indietro anche da Spazio, Calendario, Attività e Utenti";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -914,6 +914,9 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 @media(min-width:700px){ .pannello-file{align-items:center} }
 .avviso-breve{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:310;background:#16202b;color:#fff;padding:9px 16px;border-radius:20px;font-size:13.5px;transition:opacity .5s}
 .avviso-breve.via{opacity:0}
+
+.vista-indietro{display:none}
+@media(max-width:900px){ .vista-indietro{display:block;position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);padding:8px 10px;border-bottom:1px solid var(--line-soft)} }
 </style>
 </head>
 <body>
@@ -10284,7 +10287,12 @@ function App(){
       </div>
 
       {/* colonna documento */}
-      <div className={'col-doc'+mobileHide('doc')}>{renderDoc()}</div>
+      <div className={'col-doc'+mobileHide('doc')}>
+        {['SPAZIO','CALENDARIO','ATTIVITA','UTENTI'].indexOf(selSez) >= 0 && (
+          <div className="vista-indietro"><button className="btn ghost sm" onClick={()=>setMobileView('nav')}>← Indietro</button></div>
+        )}
+        {renderDoc()}
+      </div>
 
       {modalSez && (
         <SectionModal
