@@ -493,6 +493,9 @@
   .rc-ora{width:92px;color:#4a4a4a;font-weight:600;white-space:nowrap}
   .rc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
   .rc-bu{width:150px;color:#6b675e}.rc-chi{width:190px}.rc-st{width:90px;text-align:right}
+  .rp-pers.io{font-weight:700}
+  .rp-pers-tab td .late{color:#b54343;font-weight:700}
+  .rp-pers-tab th,.rp-pers-tab td{text-align:center}.rp-pers-tab th:first-child,.rp-pers-tab td:first-child{text-align:left}
   .rp-note{font-size:7.8pt;color:#4a4a4a;background:#fbfaf6;border-radius:4px;padding:3px 7px;margin-left:10px;white-space:pre-wrap}
 
   /* ---------- PLANNER ---------- */
@@ -680,7 +683,7 @@ const NOTIFY_URL = "https://proloco-notifiche.davide-lodi69.workers.dev/";
 const VAPID_KEY = "BPYLNk7LJoBDFeQRNNoVXqBBULoXztMNhzbbtqSmQMuxG07cTyOKERDK30COlNYdfEOAdCR91JtD3PTMANhsuZI";
 const ENTE = "Pro Loco Fabbrico";
 // versione dell'app: ad ogni pubblicazione va aggiornata insieme a version.json
-const APP_VERSION = "2026.12.01-1";
+const APP_VERSION = "2026.12.03-1";
 
 /* ===================================================================== */
 const CONFIGURATO = !!firebaseConfig.apiKey && !/INCOLLA/i.test(firebaseConfig.apiKey);
@@ -1751,34 +1754,67 @@ const statoReport = (a) => {
   if (inRitardo(a)) return ["In ritardo", "late"];
   return [STATI[statoDi(a)].lbl, statoDi(a)];
 };
+// persone coinvolte in un'attività: incaricati, responsabile e chi ha una sotto-attività
+const coinvoltiIn = (a) => new Set([...(a.responsabili || []), ...(a.referente ? [a.referente] : []), ...(a.sottoattivita || []).map(s => s && s.resp).filter(Boolean)]);
+const OPZ_STAMPA = { per: "bu", gantt: true, elenco: true, riepPers: false, sotto: true, note: false, bu: null, pers: null };
 function StampaDialog({ attivita, bus, buMap, utMap, me, filtriTesto, onClose }) {
-  const [opz, setOpz] = useState(() => { try { return { per: "bu", gantt: true, sotto: true, note: false, ...JSON.parse(lsGet("plf-stampa") || "{}") }; } catch (e) { return { per: "bu", gantt: true, sotto: true, note: false }; } });
+  const [opz, setOpz] = useState(() => { try { return { ...OPZ_STAMPA, ...JSON.parse(lsGet("plf-stampa") || "{}") }; } catch (e) { return { ...OPZ_STAMPA }; } });
   const [anteprima, setAnteprima] = useState(false);
   const set = (p) => { const n = { ...opz, ...p }; setOpz(n); lsSet("plf-stampa", JSON.stringify(n)); };
+  // business unit e persone disponibili (scelte salvate che non esistono più vengono ignorate)
+  const buList = [...bus.filter(b => attivita.some(a => a.buId === b.id)), ...(attivita.some(a => !(a.buId && buMap[a.buId])) ? [{ id: "__none", nome: "Senza BU", colore: "#8a8a82" }] : [])];
+  const persList = Object.values(utMap).filter(u => u.attivo !== false && !u.sostituitoDa).sort((x, y) => (x.nome || "").localeCompare(y.nome || ""));
+  const selBu = opz.bu && opz.bu.filter(id => buList.some(b => b.id === id)).length ? opz.bu.filter(id => buList.some(b => b.id === id)) : null;
+  const selPers = opz.pers && opz.pers.filter(id => utMap[id]).length ? opz.pers.filter(id => utMap[id]) : null;
+  const scegli = (campo, sel, id) => { const cur = sel || []; const n = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; set({ [campo]: n.length ? n : null }); };
+  const filtrate = attivita.filter(a => {
+    if (selBu && !selBu.includes(a.buId && buMap[a.buId] ? a.buId : "__none")) return false;
+    if (selPers) { const c = coinvoltiIn(a); if (!selPers.some(id => c.has(id))) return false; }
+    return true;
+  });
+  const persone = (selPers || persList.map(u => u.id)).map(id => utMap[id]).filter(Boolean);
+  const testoFiltri = [filtriTesto, selBu ? "BU: " + selBu.map(id => (buList.find(b => b.id === id) || {}).nome).join(", ") : "", selPers ? "Persone: " + selPers.map(id => utMap[id].nome).join(", ") : ""].filter(Boolean).join(" · ");
+  const vuoto = !filtrate.length || !(opz.gantt || opz.elenco || opz.riepPers);
   if (anteprima) return ReactDOM.createPortal(
     <AnteprimaReport onClose={onClose} onIndietro={() => setAnteprima(false)}>
-      <Report attivita={attivita} bus={bus} buMap={buMap} utMap={utMap} me={me} filtriTesto={filtriTesto} opz={opz} />
+      <Report attivita={filtrate} bus={bus} buMap={buMap} utMap={utMap} me={me} filtriTesto={testoFiltri} opz={opz} persone={persone} tuttePersone={!selPers} />
     </AnteprimaReport>, document.body);
+  const chip = (on, onClick, contenuto, key) => <button key={key} className={"pl-chip" + (on ? " on" : "")} onClick={onClick}>{contenuto}</button>;
   return (
     <>
       <div className="pl-overlay" onClick={onClose}>
-        <div className="pl-modal" style={{ width: "min(480px,100%)" }} onClick={e => e.stopPropagation()}>
+        <div className="pl-modal" style={{ width: "min(520px,100%)" }} onClick={e => e.stopPropagation()}>
           <div className="pl-mhead"><h3>Esporta PDF</h3><button className="pl-icon" onClick={onClose}><Icon name="x" size={16} /></button></div>
           <div className="pl-mbody">
-            <p className="pl-hint" style={{ marginTop: 10 }}><b>{attivita.length}</b> attività, con i filtri attuali: {filtriTesto || "nessun filtro"}. Per stamparne altre, cambia i filtri sopra il Gantt.</p>
+            <label className="pl-lbl" style={{ marginTop: 10 }}>Business unit</label>
+            <div className="pl-chips">
+              {chip(!selBu, () => set({ bu: null }), "Tutte", "all")}
+              {buList.map(b => chip(!!selBu && selBu.includes(b.id), () => scegli("bu", selBu, b.id), <><span className="dot" style={{ width: 8, height: 8, borderRadius: "50%", background: b.colore }} />{b.nome}</>, b.id))}
+            </div>
+            <label className="pl-lbl">Persone</label>
+            <div className="pl-chips">
+              {chip(!selPers, () => set({ pers: null }), "Tutte", "all")}
+              {persList.map(u => chip(!!selPers && selPers.includes(u.id), () => scegli("pers", selPers, u.id), <><span className="dot" style={{ width: 8, height: 8, borderRadius: "50%", background: u.colore || "#8a8a82" }} />{u.nome}</>, u.id))}
+            </div>
+            {selPers && <p className="pl-hint" style={{ marginTop: 6 }}>Solo le attività in cui {selPers.length === 1 ? "questa persona è coinvolta" : "almeno una di queste persone è coinvolta"} (incaricato, responsabile o sotto-attività).</p>}
             <label className="pl-lbl">Raggruppa per</label>
-            <div className="pl-seg" style={{ display: "flex" }}>
-              {[["bu", "Business unit"], ["priorita", "Priorità"], ["scadenza", "Scadenza"]].map(([k, l]) => <button key={k} style={{ flex: 1, justifyContent: "center" }} className={opz.per === k ? "on" : ""} onClick={() => set({ per: k })}>{l}</button>)}
+            <div className="pl-seg" style={{ display: "flex", flexWrap: "wrap" }}>
+              {[["bu", "Business unit"], ["persona", "Persona"], ["priorita", "Priorità"], ["scadenza", "Scadenza"]].map(([k, l]) => <button key={k} style={{ flex: 1, justifyContent: "center" }} className={opz.per === k ? "on" : ""} onClick={() => set({ per: k })}>{l}</button>)}
             </div>
             <label className="pl-lbl">Includi</label>
             <Toggle on={opz.gantt} onChange={v => set({ gantt: v })}>Diagramma di Gantt</Toggle>
-            <Toggle on={opz.sotto} onChange={v => set({ sotto: v })}>Sotto-attività</Toggle>
-            <Toggle on={opz.note} onChange={v => set({ note: v })}>Note</Toggle>
-            <p className="pl-hint" style={{ marginTop: 12 }}>Sul computer il PDF si scarica da solo. Sul telefono tocca <b>"Salva / condividi PDF"</b>: puoi salvarlo in File o mandarlo su WhatsApp.</p>
+            <Toggle on={opz.riepPers} onChange={v => set({ riepPers: v })}>Riepilogo per persona (quante attività ha ognuno, in ritardo, da approvare…)</Toggle>
+            <Toggle on={opz.elenco} onChange={v => set({ elenco: v })}>Elenco delle attività</Toggle>
+            {opz.elenco && <div style={{ paddingLeft: 18 }}>
+              <Toggle on={opz.sotto} onChange={v => set({ sotto: v })}>con le sotto-attività</Toggle>
+              <Toggle on={opz.note} onChange={v => set({ note: v })}>con le note</Toggle>
+            </div>}
+            <p className="pl-hint" style={{ marginTop: 12 }}><b>{filtrate.length}</b> attività nel PDF{filtriTesto ? <> · filtri della pagina: {filtriTesto}</> : null}.{!(opz.gantt || opz.elenco || opz.riepPers) && <> Scegli almeno una cosa da includere.</>}</p>
+            <p className="pl-hint" style={{ marginTop: 6 }}>Sul computer il PDF si scarica da solo. Sul telefono tocca <b>"Salva / condividi PDF"</b>: puoi salvarlo in File o mandarlo su WhatsApp.</p>
           </div>
           <div className="pl-mfoot"><div className="dx">
             <button className="pl-btn ghost" onClick={onClose}>Annulla</button>
-            <button className="pl-btn" disabled={!attivita.length} onClick={() => setAnteprima(true)}><Icon name="down" size={14} />Esporta PDF</button>
+            <button className="pl-btn" disabled={vuoto} onClick={() => setAnteprima(true)}><Icon name="down" size={14} />Esporta PDF</button>
           </div></div>
         </div>
       </div>
@@ -1879,7 +1915,7 @@ function AnteprimaReport({ children, onClose, onIndietro, nome = "Report-attivit
   );
 }
 
-function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz }) {
+function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz, persone = [], tuttePersone = true }) {
   const oggi = oggiKey(), fraSette = toKey(addDays(new Date(), 7)), fraTrenta = toKey(addDays(new Date(), 30));
   const ordina = (l) => l.slice().sort((x, y) => (inRitardo(y) - inRitardo(x)) || fineDi(x).localeCompare(fineDi(y)));
   let gruppi;
@@ -1894,6 +1930,10 @@ function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz }) {
       ["poi", "Più avanti", "#78716c", a => statoDi(a) !== "fatto" && fineDi(a) > fraTrenta],
       ["fatte", "Completate", "#2d5e3e", a => statoDi(a) === "fatto"],
     ].map(([k, nome, colore, f]) => ({ k, nome, colore, items: attivita.filter(f) }));
+  } else if (opz.per === "persona") {
+    // ogni persona con le sue attività (un'attività con più persone compare sotto ognuna)
+    gruppi = persone.map(u => ({ k: u.id, nome: u.nome, colore: u.colore || "#1f6fb0", items: attivita.filter(a => coinvoltiIn(a).has(u.id)) }));
+    if (tuttePersone) gruppi.push({ k: "__nessuno", nome: "Senza incaricato", colore: "#8a8a82", items: attivita.filter(a => !(a.responsabili || []).length && !a.referente) });
   } else {
     gruppi = [...bus.map(b => ({ k: b.id, nome: b.nome, colore: b.colore, b })), { k: "__none", nome: "Senza business unit", colore: "#8a8a82" }]
       .map(g => ({ ...g, items: attivita.filter(a => (a.buId && buMap[a.buId] ? a.buId : "__none") === g.k) }));
@@ -1944,6 +1984,33 @@ function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz }) {
         <div className="ok"><span>{n.ok}</span>approvate</div>
       </div>
 
+      {opz.riepPers && persone.length > 0 && (() => {
+        const righe = persone.map(u => {
+          const mie = attivita.filter(a => (a.responsabili || []).includes(u.id));
+          const aperte = mie.filter(a => statoDi(a) !== "fatto" && !(a.completamenti && a.completamenti[u.id]));
+          const subAperte = []; attivita.forEach(a => { if (statoDi(a) !== "fatto") (a.sottoattivita || []).forEach(s => { if (s && s.resp === u.id && !s.done) subAperte.push(s); }); });
+          return { u, tot: mie.length, aperte: aperte.length, rit: aperte.filter(a => fineDi(a) < oggi).length, sett: aperte.filter(a => fineDi(a) >= oggi && fineDi(a) <= fraSette).length,
+            attesa: mie.filter(a => statoDi(a) !== "fatto" && a.completamenti && a.completamenti[u.id]).length, ok: mie.filter(a => statoDi(a) === "fatto").length,
+            resp: attivita.filter(a => a.referente === u.id && statoDi(a) !== "fatto").length, sub: subAperte.length };
+        });
+        const z = (v, cls) => v ? <span className={cls || ""}>{v}</span> : <span className="rp-dim">–</span>;
+        return (
+          <section className="rp-tab rp-pers-tab">
+            <h2>Riepilogo per persona</h2>
+            <table>
+              <thead><tr><th style={{ width: "22%" }}>Persona</th><th>Attività</th><th>Da fare</th><th>In ritardo</th><th>Entro 7 gg</th><th>Fatto, da approvare</th><th>Approvate</th><th>Responsabile di</th><th>Sotto-attività aperte</th></tr></thead>
+              <tbody>{righe.map(r => (
+                <tr key={r.u.id} className="rp-row">
+                  <td><span className="rc-dot" style={{ background: r.u.colore || "#8a8a82" }} /><b>{r.u.nome}</b>{r.u.incarico ? <div className="rp-dim">{r.u.incarico}</div> : null}</td>
+                  <td>{z(r.tot)}</td><td>{z(r.aperte)}</td><td>{z(r.rit, "late")}</td><td>{z(r.sett)}</td><td>{z(r.attesa)}</td><td>{z(r.ok)}</td><td>{z(r.resp)}</td><td>{z(r.sub)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+            <div className="rp-legenda" style={{ marginTop: 6 }}><span>Conteggi sulle attività del report in cui la persona è incaricata</span><span>«Responsabile di»: attività aperte che deve approvare</span></div>
+          </section>
+        );
+      })()}
+
       {opz.gantt && conDate.length > 0 && (
         <section className="rp-gantt">
           <h2>Diagramma di Gantt <small>{fmtData(toKey(inizio))} {inizio.getFullYear()} – {fmtData(toKey(fine))} {fine.getFullYear()}</small></h2>
@@ -1962,7 +2029,7 @@ function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz }) {
                 const l = pct(a.inizio < toKey(inizio) ? toKey(inizio) : a.inizio), r = Math.max(pct(toKey(addDays(fromKey(fineDi(a)), 1))), l + 0.6);
                 const [stl, stc] = statoReport(a);
                 return (
-                  <div key={a.id} className="rg-row">
+                  <div key={g.k + a.id} className="rg-row">
                     <div className="rg-lbl"><span className={"rg-st " + stc} />{a.titolo}</div>
                     <div className="rg-track">
                       {settimane.map(d => <i key={toKey(d)} className="rg-vl" style={{ left: (daysBetween(inizio, d) / tot * 100) + "%" }} />)}
@@ -1982,7 +2049,8 @@ function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz }) {
         </section>
       )}
 
-      <section className="rp-tab">
+
+      {opz.elenco !== false && <section className="rp-tab">
         <h2>Elenco attività</h2>
         <table>
           <thead><tr><th style={{ width: "28%" }}>Attività</th><th>{opz.per === "bu" ? "Sottoarea" : "Business unit"}</th><th>Incaricati</th><th>Inizio</th><th>Scadenza</th><th>Stato</th><th>Priorità</th></tr></thead>
@@ -1995,11 +2063,11 @@ function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz }) {
                 const sa = b && a.sottoareaId ? (b.sottoaree || []).find(x => x.id === a.sottoareaId) : null;
                 const subs = a.sottoattivita || [];
                 return (
-                  <React.Fragment key={a.id}>
+                  <React.Fragment key={g.k + a.id}>
                     <tr className="rp-row">
                       <td><b>{a.milestone ? "◆ " : ""}{a.titolo}</b>{a.luogo ? <div className="rp-dim">{a.luogo}</div> : null}{orarioDi(a) ? <div className="rp-dim">{orarioDi(a)}</div> : null}</td>
                       <td>{opz.per === "bu" ? (sa ? sa.nome : "—") : areaDi(a)}</td>
-                      <td>{(a.responsabili || []).length ? (a.responsabili || []).map(id => <div key={id} className="rp-pers">{a.completamenti && a.completamenti[id] ? "● " : "○ "}{nomeDi(id)}{a.referente === id ? " ★" : ""}</div>) : <span className="rp-dim">—</span>}{a.referente && !(a.responsabili || []).includes(a.referente) ? <div className="rp-dim">resp.: {nomeDi(a.referente)} ★</div> : null}</td>
+                      <td>{(a.responsabili || []).length ? (a.responsabili || []).map(id => <div key={id} className={"rp-pers" + (opz.per === "persona" && id === g.k ? " io" : "")}>{a.completamenti && a.completamenti[id] ? "● " : "○ "}{nomeDi(id)}{a.referente === id ? " ★" : ""}</div>) : <span className="rp-dim">—</span>}{a.referente && !(a.responsabili || []).includes(a.referente) ? <div className="rp-dim">resp.: {nomeDi(a.referente)} ★</div> : null}</td>
                       <td>{fmtData(a.inizio)}</td>
                       <td className={inRitardo(a) ? "late" : ""}>{fmtData(fineDi(a))}</td>
                       <td><span className={"rp-badge " + stc}>{stl}</span>{a.approvato && a.approvato.nome ? <div className="rp-dim">da {a.approvato.nome}</div> : null}{statoDi(a) !== "fatto" && a.avanzamento ? <div className="rp-dim">{a.avanzamento}%</div> : null}</td>
@@ -2018,7 +2086,7 @@ function Report({ attivita, bus, buMap, utMap, me, filtriTesto, opz }) {
           ))}
         </table>
         <div className="rp-legenda" style={{ marginTop: 6 }}><span>● ha segnato fatto</span><span>○ non ancora</span><span>★ responsabile dell'attività (approva)</span></div>
-      </section>
+      </section>}
     </div>
   );
 }
