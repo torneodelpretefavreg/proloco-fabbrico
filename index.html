@@ -683,7 +683,7 @@ const NOTIFY_URL = "https://proloco-notifiche.davide-lodi69.workers.dev/";
 const VAPID_KEY = "BPYLNk7LJoBDFeQRNNoVXqBBULoXztMNhzbbtqSmQMuxG07cTyOKERDK30COlNYdfEOAdCR91JtD3PTMANhsuZI";
 const ENTE = "Pro Loco Fabbrico";
 // versione dell'app: ad ogni pubblicazione va aggiornata insieme a version.json
-const APP_VERSION = "2026.12.03-1";
+const APP_VERSION = "2026.12.03-2";
 
 /* ===================================================================== */
 const CONFIGURATO = !!firebaseConfig.apiKey && !/INCOLLA/i.test(firebaseConfig.apiKey);
@@ -1822,6 +1822,57 @@ function StampaDialog({ attivita, bus, buMap, utMap, me, filtriTesto, onClose })
   );
 }
 
+// Il PDF si crea una pagina alla volta: così ogni pagina può essere fotografata ad alta risoluzione
+// (un'unica immagine di tutto il report supererebbe i limiti di memoria dell'iPhone e veniva sgranata).
+const PDF_MARGINE = 8, PDF_LARGO = 297 - 2 * PDF_MARGINE, PDF_ALTO = 210 - 2 * PDF_MARGINE; // mm, A4 orizzontale
+function paginePdf(el) {
+  const base = el.getBoundingClientRect(), k = base.width / el.offsetWidth || 1; // l'anteprima è rimpicciolita
+  const W = el.offsetWidth, totale = el.offsetHeight, H = Math.floor(W * PDF_ALTO / PDF_LARGO) - 3;
+  // blocchi da non spezzare tra due pagine; titoli e intestazioni di gruppo restano con la riga dopo
+  const blocchi = [...el.querySelectorAll("tr, .rg-row, .rp-kpi, .rp-head, .rc-week, .rc-day, .rp-legenda, h2, .rp-filtri")].map(n => {
+    const r = n.getBoundingClientRect(); let top = (r.top - base.top) / k, bottom = (r.bottom - base.top) / k;
+    if (n.tagName === "H2" || n.classList.contains("rp-grp") || n.classList.contains("rg-grow")) bottom += 45;
+    return { top, bottom };
+  }).filter(b => b.bottom - b.top > 0 && b.bottom - b.top < H);
+  const pagine = [];
+  let inizio = 0;
+  while (inizio < totale - 1) {
+    let fine = Math.min(inizio + H, totale);
+    if (fine < totale) {
+      for (let giro = 0; giro < 50; giro++) {
+        const tagliati = blocchi.filter(b => b.top > inizio + 1 && b.top < fine && b.bottom > fine + 0.5);
+        if (!tagliati.length) break;
+        fine = Math.min(...tagliati.map(b => b.top));
+      }
+      if (fine - inizio < H * 0.25) fine = Math.min(inizio + H, totale); // un blocco enorme: si taglia
+    }
+    pagine.push([Math.floor(inizio), Math.ceil(fine)]);
+    inizio = fine;
+  }
+  return { W, pagine };
+}
+async function pdfAPagine(h2p, el, nomeFile, scala) {
+  const { W, pagine } = paginePdf(el);
+  const pezzo = ([da, a]) => {
+    const box = document.createElement("div");
+    box.style.cssText = `width:${W}px;height:${a - da}px;overflow:hidden;background:#fff;-webkit-text-size-adjust:100%;text-size-adjust:100%`;
+    const copia = el.cloneNode(true);
+    copia.style.marginTop = (-da) + "px";
+    box.appendChild(copia);
+    return box;
+  };
+  const opz = {
+    margin: [PDF_MARGINE, PDF_MARGINE, PDF_MARGINE, PDF_MARGINE], filename: nomeFile,
+    image: { type: "jpeg", quality: 0.92 },
+    html2canvas: { scale: scala, useCORS: true, backgroundColor: "#ffffff", windowWidth: LARGHEZZA_REPORT + 40 },
+    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+    pagebreak: { mode: [] },
+  };
+  let w = h2p().set(opz).from(pezzo(pagine[0])).toPdf();
+  for (const pg of pagine.slice(1)) w = w.get("pdf").then(pdf => { pdf.addPage(); }).from(pezzo(pg)).toContainer().toCanvas().toPdf();
+  return await w.outputPdf("blob");
+}
+
 let html2pdfPromise = null;
 function caricaHtml2pdf() {
   if (window.html2pdf) return Promise.resolve(window.html2pdf);
@@ -1874,13 +1925,8 @@ function AnteprimaReport({ children, onClose, onIndietro, nome = "Report-attivit
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       await new Promise(r => setTimeout(r, 200));
       const el = document.getElementById("print-root");
-      blobRef.current = await h2p().set({
-        margin: [8, 8, 8, 8], filename: nomeFile,
-        image: { type: "jpeg", quality: 0.95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", windowWidth: LARGHEZZA_REPORT + 40 },
-        jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
-        pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".rg-row", ".rp-kpi", ".rp-head", ".rc-week", ".rc-day"] },
-      }).from(el).outputPdf("blob");
+      try { blobRef.current = await pdfAPagine(h2p, el, nomeFile, 4); }
+      catch (e1) { console.warn("PDF ad alta risoluzione non riuscito, riprovo più leggero", e1); blobRef.current = await pdfAPagine(h2p, el, nomeFile, 2); }
       setStato("pronto");
       if (!mobileOS) salva(); // sul computer parte subito il download
     } catch (e) { setErr(e.message || String(e)); setStato("errore"); }
