@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "7 dic 2026 · pennello: si applica anche lasciando il mouse fuori dal testo e con Maiusc+frecce";
+window.APP_VER = "7 dic 2026 · elenchi: nella tendina ▾ c’è «Nessun punto elenco» per toglierlo";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -6024,6 +6024,13 @@ function RichText({value, onChange, placeholder, docKey, ro}){
               <button className="split-caret" onClick={()=>setPal(pal==='segno'?null:'segno')} title="Scegli il simbolo">▾</button>
               {pal==='segno' && (
                 <div className="pal" onMouseDown={e=>e.preventDefault()}>
+                  <button className="pal-riga" onClick={()=>{
+                    if(!liDelCursore()){ alert('Metti prima il cursore (o seleziona le righe) in un elenco.'); setPal(null); return; }
+                    if(togliElenco()) emit(true);
+                    setPal(null);
+                  }}>
+                    <span className="glifo">∅</span> Nessun punto elenco
+                  </button>
                   <div className="pal-tit">Elenco puntato</div>
                   {SEGNI_ELENCO.map(x=>(
                     <button key={x.v} className="pal-riga" onClick={()=>setSegnoElenco(x.v)}>
