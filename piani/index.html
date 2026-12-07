@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "7 dic 2026 · colonne allargabili, cerca e sostituisci nel testo (Ctrl+F), trascinamento nelle cartelle, colori a scelta, PDF più puliti";
+window.APP_VER = "7 dic 2026 · pennello: si applica anche lasciando il mouse fuori dal testo e con Maiusc+frecce";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -4933,6 +4933,9 @@ function RichText({value, onChange, placeholder, docKey, ro}){
   /* copia formato del testo: grassetto, corsivo, colore, evidenziatore */
   const fmtTesto = useRef(null);
   const pennelloTimer = useRef(null);
+  const penGiu = useRef(false);                    // il trascinamento è partito dentro al testo
+  const applicaRef = useRef(null);
+  const pennelloPoi = (ms) => { clearTimeout(pennelloTimer.current); pennelloTimer.current = setTimeout(()=>{ if(applicaRef.current) applicaRef.current(true); }, ms); };
   const [fmtTPreso,setFmtTPreso] = useState(false);
   const fmtTPresoRef = useRef(false);
   useEffect(()=>{ fmtTPresoRef.current = fmtTPreso; },[fmtTPreso]);
@@ -5389,6 +5392,22 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     if(!ref.current.contains(sel.getRangeAt(0).commonAncestorContainer)) return;
     if(pennelloSulTesto(f)) dopoAverApplicato();      // una passata sola, salvo quando è agganciato
   };
+
+  applicaRef.current = incollaFormatoTesto;
+  /* col pennello carico: se il mouse viene lasciato FUORI dal riquadro del testo (succede spesso
+     col trackpad del Mac, trascinando oltre la fine della riga) il formato si applica lo stesso */
+  useEffect(()=>{
+    if(!fmtTPreso) return;
+    const su = (e) => {
+      if(!penGiu.current) return;
+      penGiu.current = false;
+      if(ref.current && ref.current.contains(e.target)) return;     // dentro ci pensa già onMouseUp
+      const sl = window.getSelection();
+      if(sl && sl.rangeCount && !sl.isCollapsed && ref.current && ref.current.contains(sl.getRangeAt(0).commonAncestorContainer)){ salvaRange(); pennelloPoi(320); }
+    };
+    window.addEventListener('mouseup', su, true);
+    return ()=>window.removeEventListener('mouseup', su, true);
+  },[fmtTPreso]);
 
   /* cronologia delle modifiche: tenuta dall'app, così funziona anche dopo il salvataggio */
   const storia = useRef({stack:[], i:-1, bloccato:false, timer:null, doc:null});
@@ -6229,6 +6248,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       <div ref={ref} className={'rt'+(modo==='sel'?' modo-sel':'')+(fmtTPreso?' col-pennello':'')} contentEditable={!ro} suppressContentEditableWarning autoCapitalize="sentences"
         onMouseDown={e=>{
           clearTimeout(pennelloTimer.current);
+          penGiu.current = e.button === 0;
           // clic su una foto (non su un disegno): la scelgo e compare la sua barra
           if(e.target.tagName === 'IMG' && !e.target.closest('figure.schizzo') && !e.target.closest('td,th')){
             e.preventDefault(); scegliImg(e.target); return;
@@ -6394,7 +6414,9 @@ function RichText({value, onChange, placeholder, docKey, ro}){
           if(navigaTabella(e)) return;
           scorciatoiaElenco(e);
         }}
-        onKeyUp={()=>{ checkCtx(); salvaRange(); }}
+        onKeyUp={e=>{ checkCtx(); salvaRange();
+          // selezione fatta con Maiusc+frecce: lasciando Maiusc il pennello si applica
+          if(fmtTPresoRef.current && e.key === 'Shift'){ const sl = window.getSelection(); if(sl && !sl.isCollapsed) pennelloPoi(150); } }}
         onMouseUp={e=>{
           trascina.current = false;
           checkCtx(); salvaRange();
@@ -6402,8 +6424,8 @@ function RichText({value, onChange, placeholder, docKey, ro}){
           /* col pennello aspetto un attimo: se arriva un secondo o terzo clic (parola o riga intera)
              il formato va sulla selezione finale, non sulla prima parola */
           if(fmtTPreso){
-            clearTimeout(pennelloTimer.current);
-            pennelloTimer.current = setTimeout(()=>incollaFormatoTesto(true), 320);
+            penGiu.current = false;
+            pennelloPoi(320);
           }
         }}
         onTouchEnd={()=>{
