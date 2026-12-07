@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "3 dic 2026 · sul telefono si torna indietro anche da Spazio, Calendario, Attività e Utenti";
+window.APP_VER = "7 dic 2026 · parti del documento richiudibili: tocca il titolo (Calendario, Strategia, Attività…)";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -917,6 +917,13 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 
 .vista-indietro{display:none}
 @media(max-width:900px){ .vista-indietro{display:block;position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);padding:8px 10px;border-bottom:1px solid var(--line-soft)} }
+
+.doc > .sec-h.apribile > h3{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.doc > .sec-h.apribile > h3::before{content:'▾';display:inline-block;width:1.05em;color:var(--muted);font-size:.78em;transition:transform .15s;vertical-align:.08em}
+.doc > .sec-h.chiusa > h3::before{transform:rotate(-90deg)}
+.doc > .sec-h.chiusa > h3{color:var(--ink-soft)}
+.doc > .sec-h.chiusa > h3::after{content:' · chiusa';font-family:var(--sans);font-size:12px;font-weight:400;color:var(--muted)}
+.doc > .parte-nascosta{display:none!important}
 </style>
 </head>
 <body>
@@ -8985,6 +8992,30 @@ function App(){
   const [inLinea,setInLinea] = useState(true);
   const inLineaRef = useRef(true); inLineaRef.current = inLinea;
   const [inAttesa,setInAttesa] = useState(()=>coda.quante());
+  /* parti chiuse di ogni documento (Calendario dei contenuti, Strategia, Attività…): restano chiuse anche riaprendo l'app */
+  const [partiChiuse,setPartiChiuse] = useState(()=>local.get('proloco:partiChiuse') || {});
+  const salvaParti = (n) => { local.set('proloco:partiChiuse', n); return n; };
+  const nomiParti = () => { const box = document.querySelector('.col-doc .doc'); return box ? Array.from(box.children).filter(el=>el.classList.contains('sec-h')).map(el=>((el.querySelector('h3')||{}).textContent||'').trim()).filter(Boolean) : []; };
+  const alternaParte = (docId, nome) => setPartiChiuse(p=>{ const l = p[docId] || []; const n = {...p, [docId]: l.indexOf(nome) >= 0 ? l.filter(x=>x !== nome) : [...l, nome]}; if(!n[docId].length) delete n[docId]; return salvaParti(n); });
+  const tutteLeParti = (docId, chiudi) => setPartiChiuse(p=>{ const n = {...p}; const nomi = nomiParti(); if(chiudi && nomi.length) n[docId] = nomi; else delete n[docId]; return salvaParti(n); });
+  React.useLayoutEffect(()=>{
+    const box = document.querySelector('.col-doc .doc'); if(!box || !selDoc) return;
+    const chiuse = partiChiuse[selDoc] || [];
+    let nascondi = false;
+    Array.from(box.children).forEach(el=>{
+      if(el.classList.contains('sec-h')){
+        const nome = ((el.querySelector('h3')||{}).textContent||'').trim();
+        nascondi = chiuse.indexOf(nome) >= 0;
+        el.classList.add('apribile'); el.classList.toggle('chiusa', nascondi);
+        const h = el.querySelector('h3'); if(h){ h.title = nascondi ? 'Tocca per aprire' : 'Tocca per chiudere'; h.setAttribute('role', 'button'); h.setAttribute('aria-expanded', nascondi ? 'false' : 'true'); }
+        return;
+      }
+      el.classList.toggle('parte-nascosta', nascondi);
+    });
+    const clic = (e) => { const h = e.target.closest && e.target.closest('h3'); if(!h || !h.parentNode || h.parentNode.parentNode !== box || !h.parentNode.classList.contains('sec-h')) return; alternaParte(selDoc, h.textContent.trim()); };
+    box.addEventListener('click', clic);
+    return ()=>box.removeEventListener('click', clic);
+  });
   useEffect(()=>coda.ascolta(setInAttesa), []);
   const [mobileView,setMobileView] = useState('nav'); // nav | doc
   /* sul telefono, se il documento aperto sparisce (eliminato, cestinato, archiviato da un altro dispositivo…)
@@ -9806,6 +9837,9 @@ function App(){
                   await exportPdf(doc.titolo||'Documento', inner(), fname, fmt); setPdfBusy(false); }}>Esporta PDF</button>
                 <button className="solo-mobile" onClick={()=>{setMenuOpen(false); exportWord(fname, doc.titolo||'Documento', inner(), fmt);}}>Esporta Word</button>
                 <button className="solo-mobile" onClick={()=>{setMenuOpen(false); copiaTesto(inner());}}>Copia testo</button>
+                {(partiChiuse[doc.id] || []).length > 0
+                  ? <button onClick={()=>{setMenuOpen(false); tutteLeParti(doc.id, false);}}>Apri tutte le parti</button>
+                  : <button onClick={()=>{setMenuOpen(false); tutteLeParti(doc.id, true);}}>Chiudi tutte le parti</button>}
                 <button onClick={()=>{setMenuOpen(false); setModalStorico(true);}}>Versioni precedenti…</button>
                 <button onClick={()=>{setMenuOpen(false); setModalFmt(true);}}>Formato export…</button>
                 <button onClick={()=>{setMenuOpen(false); duplicaDoc();}}>Duplica</button>
