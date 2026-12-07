@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "7 dic 2026 · parti del documento richiudibili: tocca il titolo (Calendario, Strategia, Attività…)";
+window.APP_VER = "7 dic 2026 · colonne allargabili, cerca e sostituisci nel testo (Ctrl+F), trascinamento nelle cartelle, colori a scelta, PDF più puliti";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -76,9 +76,14 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 
 /* ── layout ─────────────────────────────────────────── */
 .app{display:flex;height:100vh;overflow:hidden}
-.col-sections{width:216px;flex:none;background:var(--shell);border-right:1px solid var(--line);display:flex;flex-direction:column}
-.col-list{width:296px;flex:none;background:#f4f6f4;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.col-sections{width:var(--w-sez,216px);flex:none;position:relative;background:var(--shell);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.col-list{width:var(--w-lista,296px);flex:none;position:relative;background:#f4f6f4;border-right:1px solid var(--line);display:flex;flex-direction:column}
 .col-doc{flex:1;background:var(--paper);overflow-y:auto;position:relative}
+/* bordo trascinabile tra le colonne: allarga o stringe sezioni ed elenco (doppio clic = larghezza normale) */
+.col-resize{position:absolute;top:0;right:-4px;width:8px;height:100%;cursor:col-resize;z-index:40;touch-action:none}
+.col-resize::after{content:'';position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background .15s}
+.col-resize:hover::after,.col-resize.attivo::after{background:var(--accent)}
+body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
 
 .brand{padding:18px 16px 12px;display:flex;align-items:baseline;gap:8px}
 .brand h1{font-family:var(--serif);font-size:21px;font-weight:600;margin:0;letter-spacing:-.01em}
@@ -147,6 +152,11 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 .riga-cart .ed{opacity:0;color:var(--muted);font-size:12px;padding:0 3px}
 .riga-cart:hover .ed{opacity:1}
 .riga-cart.drop{background:var(--accent-soft)!important;box-shadow:inset 0 0 0 1px var(--accent)}
+.fuori-linea{position:fixed;left:12px;bottom:12px;z-index:80;max-width:min(560px,calc(100vw - 24px));background:#5a3d16;color:#fff;
+  font-size:12.5px;padding:8px 12px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);line-height:1.35}
+.fuori-linea.invio{background:#1f6fb0}
+.gruppo-cart.drop{box-shadow:0 0 0 2px var(--accent);background:#eef5fb}
+.list.drop-elenco{box-shadow:inset 0 0 0 2px rgba(31,111,176,.25)}
 .riga-cart.indietro{color:var(--muted);font-size:13px;padding:8px 11px}
 .riga-cart.nuova{color:var(--muted);border:1px dashed var(--line)}
 .riga-cart.nuova:hover{border-color:var(--accent);color:var(--accent)}
@@ -419,7 +429,11 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 .rt li{margin:3px 0}
 .rt blockquote{border-left:2px solid var(--accent);margin:12px 0;padding-left:14px;color:var(--ink-soft);font-style:italic}
 .rt a{color:var(--accent)}
-.rt .grp{margin:22px 0}
+.rt .grp{margin:14px 0}
+/* gruppi chiusi uno sotto l'altro: stanno vicini, come un indice */
+.rt .grp.chiuso{margin:4px 0}
+/* la riga vuota lasciata tra un gruppo e l'altro (serve per scrivere lì in mezzo) resta, ma bassissima finché è vuota */
+.rt .grp + p:has(> br:only-child), .rt .grp + p:empty{margin:0;font-size:4px;line-height:6px;min-height:6px}
 .rt .grp-t{font-weight:600;position:relative;padding-left:22px;margin-bottom:12px}
 .rt .grp-t::before{content:'▾';position:absolute;left:0;top:1px;color:var(--muted);font-size:13px;cursor:pointer;
   width:20px;font-family:var(--sans)}
@@ -427,7 +441,7 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 .rt .grp.chiuso > .grp-t{margin-bottom:4px}
 .rt .grp.chiuso > .grp-t::before{content:'▸'}
 .rt .grp.chiuso > .grp-c{display:none}
-.rt .grp.chiuso > .grp-t::after{content:'…';color:var(--muted);margin-left:8px;font-weight:400}
+.rt .grp.chiuso > .grp-t::after{content:'… contenuto nascosto';color:var(--muted);margin-left:8px;font-weight:400;font-size:12px;font-style:italic}
 .rt .grp-c{border-left:2px solid var(--line-soft);padding-left:14px;margin-left:7px}
 .rt .grp-c > *:first-child{margin-top:0}
 .rt .grp-c table{margin-top:0}
@@ -452,6 +466,20 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 .modal-schizzo .lav-tools{top:-14px}
 .rt figcaption{font-family:var(--sans);font-size:12.5px;color:var(--muted);margin-top:5px}
 .rt-wrap{position:relative}
+::highlight(q-trova){background-color:#fde68a;color:inherit}
+::highlight(q-trova-cur){background-color:#f59e0b;color:#fff}
+.trova-bar{display:flex;flex-direction:column;gap:5px;padding:7px 8px;margin-top:4px;border:1px solid var(--line);border-radius:8px;background:#fafbfd;width:100%;max-width:560px;box-sizing:border-box}
+.trova-riga{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+.trova-in{flex:1;min-width:80px;padding:5px 8px !important;font-size:14px;border:1px solid var(--line);border-radius:6px}
+.trova-conta{font-size:12px;color:var(--muted);white-space:nowrap;padding:0 4px}
+.rt-tools .trova-bar button{min-width:28px;padding:4px 6px}
+.rt-tools .trova-bar .trova-opz{font-size:12px;font-weight:600}
+.rt-tools .trova-bar .trova-opz.on,.rt-tools button.on{background:#e1edf8;color:var(--ink)}
+.rt-tools .trova-bar .trova-az{border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px}
+@media(max-width:900px){
+  .trova-bar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);max-width:none;z-index:60;box-shadow:0 6px 20px rgba(23,33,29,.18);background:#fff}
+  .trova-in{font-size:16px}
+}
 .rt-ctx{position:absolute;z-index:7;display:flex;gap:3px;align-items:center;padding:4px;background:var(--paper);
   border:1px solid #c5d8ea;border-radius:var(--radius);box-shadow:0 3px 12px rgba(23,33,29,.14);
   font-size:12.5px;color:#165689;white-space:nowrap}
@@ -574,6 +602,15 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
 .swatches{display:flex;gap:7px;flex-wrap:wrap}
 .sw{width:26px;height:26px;border-radius:5px;border:2px solid transparent}
 .sw.on{border-color:var(--ink)}
+.sw{position:relative}
+.sw.usato::after{content:'';position:absolute;right:2px;bottom:2px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.sw-altro{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;
+  background:conic-gradient(#e74c3c,#f1c40f,#2ecc71,#3498db,#9b59b6,#e74c3c)}
+.sw-altro span{color:#fff;font-weight:700;font-size:15px;text-shadow:0 0 3px rgba(0,0,0,.5);pointer-events:none}
+.sw-altro input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
+.sw-riga{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.sw-riga .chip{width:14px;height:14px;border-radius:4px;display:inline-block}
+.sw-hex{width:92px !important;font-family:ui-monospace,Menlo,monospace;font-size:13px;padding:5px 7px !important}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 
 /* ═══ blocco con PIN / Face ID e aggiornamento ═══ */
@@ -667,6 +704,7 @@ input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
   @supports not (overflow-x: clip){ body{overflow-x:visible} }
   .app{display:block;height:auto;overflow:visible}
   .col-sections,.col-list,.col-doc{width:auto;border-right:0;height:auto;max-width:100%}
+  .col-resize{display:none}
   .col-doc{overflow:visible}
   .col-list,.nav{overflow:visible}
   .col-sections{border-bottom:1px solid var(--line)}
@@ -949,6 +987,47 @@ const local = {
   get(k){ try{ const v = localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return mem[k]||null; } },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){ mem[k]=v; } }
 };
+
+/* ═══════════ fuori linea ═══════════
+   Una copia di sezioni e documenti resta su questo dispositivo (IndexedDB): l'app si apre e si usa anche senza rete.
+   Le modifiche fatte fuori linea restano in una "coda" sul dispositivo e partono appena torna la connessione,
+   anche se nel frattempo l'app è stata chiusa. */
+const offDB = (()=>{
+  let pr = null;
+  const apri = () => pr || (pr = new Promise((ok, ko)=>{
+    try{
+      const rq = indexedDB.open('quaderno-offline', 1);
+      rq.onupgradeneeded = () => { rq.result.createObjectStore('kv'); };
+      rq.onsuccess = () => ok(rq.result); rq.onerror = () => ko(rq.error);
+    }catch(e){ ko(e); }
+  }));
+  const tx = (modo, fn) => apri().then(db=>new Promise((ok, ko)=>{
+    const t = db.transaction('kv', modo); const st = t.objectStore('kv'); const r = fn(st);
+    t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error);
+  }));
+  return {
+    get: (k) => tx('readonly', st=>st.get(k)).catch(()=>null),
+    set: (k, v) => tx('readwrite', st=>st.put(v, k)).catch(()=>{}),
+  };
+})();
+/* coda delle scritture non ancora confermate dal server: {percorso: {v, ts}} — vale l'ultima per ogni percorso */
+let codaMem = null, codaPronta = null;
+const codaCarica = () => codaPronta || (codaPronta = offDB.get(ROOT + ':coda').then(c=>{ codaMem = c || {}; return codaMem; }));
+const codaSalva = () => offDB.set(ROOT + ':coda', codaMem || {});
+const scriviFB = (percorso, valore) => {
+  if(!HAS_FB || !fbDb) return;
+  const ts = Date.now();
+  codaCarica().then(()=>{ codaMem[percorso] = {v: valore === undefined ? null : valore, ts}; codaSalva(); });
+  fbDb.ref(percorso).set(valore === undefined ? null : valore).then(()=>{
+    codaCarica().then(()=>{ if(codaMem[percorso] && codaMem[percorso].ts === ts){ delete codaMem[percorso]; codaSalva(); } });
+  }).catch(()=>{});
+};
+/* all'avvio rimando quello che era rimasto in coda (fatto fuori linea con l'app poi chiusa) */
+const codaRiprova = () => codaCarica().then(c=>{
+  Object.keys(c).forEach(per=>{ const x = c[per];
+    fbDb.ref(per).set(x.v).then(()=>{ if(codaMem[per] && codaMem[per].ts === x.ts){ delete codaMem[per]; codaSalva(); } }).catch(()=>{}); });
+  return Object.keys(c).length;
+});
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const nowISO = () => new Date().toISOString();
@@ -1478,6 +1557,55 @@ function applicaStampa(html, st, segna){
     return `<div class="${cl.join(' ')}"${segna ? ` data-k="${u.k.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"` : ''}${stile}>${u.html}</div>`;
   }).join('');
 }
+/* blocchi tirati su (margine negativo) che finirebbero sopra le righe del blocco precedente:
+   riduco lo spostamento quanto basta, così nel PDF le righe non si accavallano mai
+   (serve anche per le impaginazioni salvate prima che l'anteprima lo impedisse) */
+function bordiTestoEl(el){
+  let su = Infinity, giu = -Infinity;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t; const rg = document.createRange();
+  while((t = w.nextNode())){
+    if(!t.textContent.trim()) continue;
+    rg.selectNodeContents(t);
+    Array.from(rg.getClientRects()).forEach(r=>{ if(r.height > 0){ su = Math.min(su, r.top); giu = Math.max(giu, r.bottom); } });
+  }
+  el.querySelectorAll('img, table, figure, hr').forEach(x=>{ const r = x.getBoundingClientRect(); if(r.height > 0){ su = Math.min(su, r.top); giu = Math.max(giu, r.bottom); } });
+  return [su, giu];
+}
+function sistemaSovrapposti(host){
+  const pxMm = 96 / 25.4;
+  Array.from(host.querySelectorAll('.st-u')).forEach(el=>{
+    const mt = parseFloat(el.style.marginTop);
+    if(!(mt < 0)) return;
+    let prima = el.previousElementSibling;
+    while(prima && !(prima.classList && prima.classList.contains('st-u'))) prima = prima.previousElementSibling;
+    if(!prima){ el.style.marginTop = ''; return; }
+    const [su] = bordiTestoEl(el), [, giu] = bordiTestoEl(prima);
+    if(!isFinite(su) || !isFinite(giu)) return;
+    const troppo = giu + 6 - su;                       // px di sovrapposizione (con 6 px di respiro)
+    if(troppo > 0){
+      const n = Math.min(0, mt + troppo / pxMm);
+      el.style.marginTop = n < -0.2 ? n.toFixed(1) + 'mm' : '';
+    }
+  });
+}
+function senzaSovrapposti(inner, o){
+  if(!/margin-top:\s*-/.test(inner || '')) return inner;
+  try{
+    const mm = MARGINI[(o || FORMATO_DEF).margini] || MARGINI.normali;
+    const largPx = Math.round((210 - 2 * mm[1]) * 96 / 25.4);
+    let stile = document.getElementById('pdf-style');
+    if(!stile){ stile = document.createElement('style'); stile.id = 'pdf-style'; document.head.appendChild(stile); }
+    stile.textContent = pdfDomCss(o || FORMATO_DEF);
+    const host = document.createElement('div');
+    host.style.cssText = `position:absolute;left:-30000px;top:0;width:${largPx}px;background:#fff`;
+    host.innerHTML = `<div class="pdfdoc">${inner}</div>`;
+    document.body.appendChild(host);
+    sistemaSovrapposti(host);
+    const out = host.firstChild.innerHTML;
+    host.remove();
+    return out;
+  }catch(e){ return inner; }
+}
 /* tabelle larghe: più colonne ci sono, più si stringono per stare nella pagina */
 function preparaPerPdf(inner){
   try{
@@ -1647,6 +1775,26 @@ function canvasVuoto(c){
    I tagli tra una pagina e l'altra cadono tra due righe, mai a metà di una riga, di una foto
    o di una riga di tabella; un titolo non resta da solo in fondo alla pagina. */
 const PDF_DPI = 400;
+/* html2canvas disegna lo sfondo di un evidenziato che va a capo come un unico rettangolo grande,
+   e copre il testo prima e dopo sulla stessa riga. Per il PDF spezzo l'evidenziato in pezzetti
+   (una parola ciascuno): ognuno sta su una riga sola e il suo sfondo copre solo lui. */
+function spezzaSfondi(host){
+  Array.from(host.querySelectorAll('span,mark,b,strong,i,em,u,s,a,font,code,sub,sup')).forEach(el=>{
+    const cs = getComputedStyle(el);
+    const bg = cs.backgroundColor;
+    if(!bg || bg === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(bg) || cs.display !== 'inline') return;
+    if(el.getClientRects().length < 2) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const testi = []; let t;
+    while((t = w.nextNode())) testi.push(t);
+    testi.forEach(tn=>{
+      const parti = tn.data.match(/\s*\S+\s*|\s+/g); if(!parti) return;
+      const fr = document.createDocumentFragment();
+      parti.forEach(x=>{ const sp = document.createElement('span'); sp.style.backgroundColor = bg; sp.textContent = x; fr.appendChild(sp); });
+      tn.replaceWith(fr);
+    });
+    el.style.backgroundColor = 'transparent';
+  });
+}
 async function pdfHd(nome, contenuto, o){
   const mm = MARGINI[o.margini] || MARGINI.normali;
   const pagW = 210, pagH = 297;
@@ -1666,6 +1814,7 @@ async function pdfHd(nome, contenuto, o){
       new Promise(r=>{ im.onload = im.onerror = r; setTimeout(r, 4000); })));
     try{ if(document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 2500))]); }catch(e){}
 
+    spezzaSfondi(host);
     const tagli = calcolaTagli(host, altPx);
 
     /* la "fotografia" avviene in una finestra nascosta: sul telefono era larga come lo schermo e Safari
@@ -1707,6 +1856,7 @@ async function pdfHd(nome, contenuto, o){
 
 async function exportPdf(title, inner, filename, fmt){
   const o = fmt || FORMATO_DEF;
+  inner = senzaSovrapposti(inner, o);
   if(o.pdf === 'nitido'){          // testo vero: lo produce il browser, con il suo pannello di stampa
     printFallback(title, inner, o);
     return true;
@@ -2672,15 +2822,78 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     tutte.sort((a, b)=>b.compareBoundaryPoints(Range.START_TO_START, a));
     inMultiplo.current = true;
     try{
-      tutte.forEach(r=>{ try{ ref.current.focus(); sel.removeAllRanges(); sel.addRange(r); salvaRange(); fn(); }catch(e){} });
+      tutte.forEach(r=>{ try{ ref.current.focus({preventScroll:true}); sel.removeAllRanges(); sel.addRange(r); salvaRange(); fn(); }catch(e){} });
     } finally { inMultiplo.current = false; svuotaAltreSel(); }
+    return true;
+  };
+
+  /* ═══ togliere un elenco ═══ */
+  const liDelCursore = () => {
+    const sel = window.getSelection(); if(!sel || !sel.rangeCount) return null;
+    const r0 = sel.getRangeAt(0);
+    let n = r0.startContainer; if(n.nodeType === 3) n = n.parentElement;
+    if(n && /^(UL|OL)$/.test(n.tagName)) n = n.children[Math.min(r0.startOffset, n.children.length - 1)] || n;   // selezione "dell'elenco intero"
+    const li = n && n.closest ? n.closest('li') : null;
+    return li && ref.current.contains(li) && /^(UL|OL)$/.test(li.parentElement.tagName) ? li : null;
+  };
+  // sottoelenchi messi direttamente dentro un elenco (succede incollando da Word): li rimetto dentro la voce di sopra
+  const sistemaAnnidamento = (radice) => {
+    Array.from(radice.querySelectorAll('ul > ul, ul > ol, ol > ul, ol > ol')).forEach(l=>{
+      const prima = l.previousElementSibling;
+      if(prima && prima.tagName === 'LI') prima.appendChild(l);
+      else { const li = document.createElement('li'); li.style.listStyleType = 'none'; l.parentNode.insertBefore(li, l); li.appendChild(l); }
+    });
+  };
+  const togliElenco = () => {
+    const sel = window.getSelection(); if(!sel || !sel.rangeCount) return false;
+    const r = sel.getRangeAt(0);
+    const li0 = liDelCursore(); if(!li0) return false;
+    // l'elenco più esterno
+    let radice = li0.parentElement;
+    for(let x = radice.parentElement; x && x !== ref.current; x = x.parentElement) if(/^(UL|OL)$/.test(x.tagName)) radice = x;
+    sistemaAnnidamento(radice);
+    // le voci da togliere: quella del cursore, o tutte quelle toccate dalla selezione (anche nei sottoelenchi)
+    const proprie = (li) => Array.from(li.childNodes).filter(n=>!(n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName)));
+    let voci = r.collapsed ? [li0] : Array.from(radice.querySelectorAll('li')).filter(li=>proprie(li).some(n=>r.intersectsNode(n)));
+    if(!voci.length) voci = [li0];
+    const fatti = [];
+    voci.forEach(li=>{
+      const lista = li.parentElement; if(!lista) return;
+      const prima = Array.from(lista.children).filter(x=>x.tagName === 'LI').indexOf(li);
+      const p = document.createElement('p');
+      const sotto = [];
+      Array.from(li.childNodes).forEach(n=>{ if(n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName)) sotto.push(n); else p.appendChild(n); });
+      if(!p.textContent.replace(/\u200b/g,'').trim() && !p.querySelector('img,br,table')) p.appendChild(document.createElement('br'));
+      // quello che viene dopo la voce va in un elenco nuovo, sotto il paragrafo
+      const dopo = []; for(let x = li.nextSibling; x; x = x.nextSibling) dopo.push(x);
+      let seconda = null;
+      if(dopo.some(x=>x.nodeType === 1)){
+        seconda = lista.cloneNode(false);
+        dopo.forEach(x=>seconda.appendChild(x));
+        if(lista.tagName === 'OL') seconda.setAttribute('start', String((parseInt(lista.getAttribute('start') || '1', 10) || 1) + prima + 1));
+      }
+      li.remove();
+      const padre = lista.parentNode, dove = lista.nextSibling;
+      padre.insertBefore(p, dove);
+      sotto.forEach(x=>padre.insertBefore(x, dove));
+      if(seconda) padre.insertBefore(seconda, dove);
+      if(!lista.querySelector('li')) lista.remove();
+      fatti.push(p);
+    });
+    if(!fatti.length) return false;
+    try{
+      const nr = document.createRange();
+      if(r.collapsed){ nr.selectNodeContents(fatti[0]); nr.collapse(false); }
+      else { nr.setStart(fatti[0], 0); nr.setEnd(fatti[fatti.length-1], fatti[fatti.length-1].childNodes.length); }
+      sel.removeAllRanges(); sel.addRange(nr);
+    }catch(err){}
     return true;
   };
 
   const cmd = (c,v)=>{
     if(suOgniSelezione(()=>cmd(c, v))) return;
     if(STILE_CMD[c] && applicaStileCelle(STILE_CMD[c], true)) return;   // celle selezionate
-    ref.current.focus();
+    ref.current.focus({preventScroll:true});
     /* grassetto e corsivo li metto io, pezzo per pezzo: il comando del browser non riusciva a cambiare
        il testo che ha già uno stile suo (es. "font-weight: 400" lasciato dal pennello o da un copia-incolla),
        e Ctrl+B sembrava non fare niente */
@@ -2693,6 +2906,18 @@ function RichText({value, onChange, placeholder, docKey, ro}){
             return c === 'bold' ? eGrassetto(cs.fontWeight) : (cs.fontStyle === 'italic' || cs.fontStyle === 'oblique'); });
           const st = c === 'bold' ? {fontWeight: tutti ? 'normal' : 'bold'} : {fontStyle: tutti ? 'normal' : 'italic'};
           if(applicaStileTesto(st)){ setTimeout(aggiornaFmtVisto, 0); return; }
+        }
+      }
+    }
+    /* premere di nuovo il pulsante dell'elenco su un elenco dello stesso tipo: lo tolgo io, riga per riga.
+       Il comando del browser negli elenchi annidati o incollati da Word spostava solo di un livello,
+       oppure lasciava pezzi rotti, e l'elenco "non si toglieva". */
+    if(c === 'insertUnorderedList' || c === 'insertOrderedList'){
+      const li = liDelCursore();
+      if(li){
+        const tipo = li.parentElement.tagName;
+        if((c === 'insertUnorderedList' && tipo === 'UL' && !li.parentElement.classList.contains('cklist')) || (c === 'insertOrderedList' && tipo === 'OL')){
+          if(togliElenco()){ emit(true); return; }
         }
       }
     }
@@ -2839,7 +3064,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
   const cmdCss = (c,v)=>{
     if(suOgniSelezione(()=>cmdCss(c, v))) return;
     if(c === 'foreColor' && applicaStileCelle({color:v})) { setPal(null); return; }
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     if(c === 'foreColor' && applicaStileTesto({color:v})) { setPal(null); return; }
     try{ document.execCommand('styleWithCSS', false, true); }catch(e){}
     document.execCommand(c, false, v);
@@ -2863,7 +3088,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
   const evidenzia = (v) => {
     if(suOgniSelezione(()=>evidenzia(v))) return;
     if(applicaStileCelle({backgroundColor: v === 'transparent' ? '' : v})) { setPal(null); return; }
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     if(v !== 'transparent' && applicaStileTesto({backgroundColor:v})) { setPal(null); return; }
     try{ document.execCommand('styleWithCSS', false, true); }catch(e){}
     if(!document.execCommand('hiliteColor', false, v)) document.execCommand('backColor', false, v);
@@ -3019,6 +3244,26 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     const commenti = []; let c; while((c = w.nextNode())) commenti.push(c);
     commenti.forEach(x=>{ const pp = x.parentNode; x.remove(); cambiato = true;
       if(pp && pp !== ref.current && pp.tagName === 'P' && !pp.textContent.trim() && !pp.querySelector('img,br,table')) pp.remove(); });
+    /* titoli e contenuti di gruppo rimasti senza il loro contenitore (succede copiando un gruppo da un altro foglio):
+       si vedeva la freccetta ma non era un gruppo vero, quindi non si apriva, non si chiudeva e non si scioglieva.
+       Titolo + contenuto vicini tornano un gruppo; i pezzi da soli tornano testo normale. */
+    Array.from(ref.current.querySelectorAll('.grp-t, .grp-c')).forEach(x=>{
+      if(!x.isConnected || (x.parentElement && x.parentElement.classList.contains('grp'))) return;
+      const pulisci = (el) => { el.removeAttribute('style'); };
+      if(x.classList.contains('grp-t')){
+        const dopo = x.nextElementSibling;
+        if(dopo && dopo.classList.contains('grp-c') && !(dopo.parentElement && dopo.parentElement.classList.contains('grp')) && dopo.parentElement === x.parentElement){
+          const g = document.createElement('div'); g.className = 'grp';
+          x.parentNode.insertBefore(g, x); pulisci(x); pulisci(dopo); g.appendChild(x); g.appendChild(dopo);
+        } else {
+          const pp = document.createElement('p'); pp.innerHTML = x.innerHTML; x.replaceWith(pp);
+        }
+      } else {
+        while(x.firstChild) x.parentNode.insertBefore(x.firstChild, x);
+        x.remove();
+      }
+      cambiato = true;
+    });
     Array.from(ref.current.querySelectorAll('.grp')).forEach(g=>{
       if(!g.isConnected) return;
       let t = Array.from(g.children).find(x=>x.classList.contains('grp-t'));
@@ -3220,7 +3465,36 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     emit(true);
   };
 
+  /* scioglie dei gruppi interi: il titolo torna una riga normale e il contenuto esce, nell'ordine in cui era */
+  const sciogliInteri = (gruppi) => {
+    const prof = (g) => { let n = 0, x = g; while(x && x !== ref.current){ x = x.parentElement; n++; } return n; };
+    gruppi.slice().sort((a,b)=>prof(b)-prof(a)).forEach(g=>{        // prima quelli più interni
+      if(!g.isConnected) return;
+      const tit = Array.from(g.children).find(c=>c.classList.contains('grp-t'));
+      const cnt = Array.from(g.children).find(c=>c.classList.contains('grp-c'));
+      if(tit && tit.textContent.replace(/\u00a0/g,'').trim()){
+        const p = document.createElement('p'); p.innerHTML = tit.innerHTML;
+        g.parentNode.insertBefore(p, g);
+      }
+      if(cnt) while(cnt.firstChild) g.parentNode.insertBefore(cnt.firstChild, g);
+      g.remove();
+    });
+  };
   const sciogli = () => {
+    /* selezione che prende più gruppi (anche tutto il documento con Ctrl/Cmd+A) o il titolo di un gruppo:
+       li sciolgo tutti, interi. Prima ne scioglieva al massimo uno e gli altri restavano con la freccetta. */
+    const s0 = window.getSelection();
+    const r0 = (s0 && s0.rangeCount) ? s0.getRangeAt(0) : null;
+    if(r0 && !s0.isCollapsed && ref.current.contains(r0.commonAncestorContainer)){
+      const toccati = Array.from(ref.current.querySelectorAll('.grp')).filter(g=>r0.intersectsNode(g));
+      const conTitolo = toccati.filter(g=>{ const t = Array.from(g.children).find(c=>c.classList.contains('grp-t')); return t && r0.intersectsNode(t); });
+      if(toccati.length > 1 || conTitolo.length){
+        sciogliInteri(toccati);
+        s0.removeAllRanges();
+        emit(true);
+        return;
+      }
+    }
     const g = dentroGruppo();
     if(!g){ alert('Metti il cursore dentro un gruppo, o seleziona le righe da farne uscire.'); return; }
 
@@ -3254,7 +3528,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
 
   const setAllineamento = (v) => {
     if(applicaStileCelle({textAlign: v || ''})) { setPal(null); return; }
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     const bl = blocchiSelezionati();
     if(!bl.length){ setPal(null); return; }
     bl.forEach(el=>{ if(v) el.style.textAlign = v; else el.style.removeProperty('text-align'); });
@@ -3354,7 +3628,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
   };
   const setInterlinea = (v) => {
     if(applicaStileCelle({lineHeight: v || ''})) { setPal(null); return; }
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     const righe = righeDellaSelezione();
     if(!righe.length){ setPal(null); alert('Metti il cursore nella riga, o seleziona le righe, di cui cambiare l\'interlinea.'); return; }
     righe.forEach(el=>{
@@ -3368,13 +3642,13 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       if(!el.getAttribute('style')) el.removeAttribute('style');
     });
     salvaRange();
-    emit(true); setPal(null); ref.current.focus();
+    emit(true); setPal(null); ref.current.focus({preventScroll:true});
   };
   /* ═══ spazio prima / dopo il paragrafo ═══
      L'interlinea è lo spazio DENTRO la riga; la distanza tra un titolo e la riga sotto
      è invece il margine dei paragrafi: si regola qui, come "Spaziatura prima/dopo" di Word. */
   const setSpazio = (lato, v) => {
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     const righe = righeDellaSelezione();
     if(!righe.length){ setPal(null); alert('Metti il cursore nella riga, o seleziona le righe, di cui cambiare lo spazio.'); return; }
     const k = lato === 'prima' ? 'marginTop' : 'marginBottom';
@@ -3383,11 +3657,11 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       if(!el.getAttribute('style')) el.removeAttribute('style');
     });
     salvaRange();
-    emit(true); setPal(null); ref.current.focus();
+    emit(true); setPal(null); ref.current.focus({preventScroll:true});
   };
   /* attacca la riga a quella di sopra: niente spazio né sotto la riga sopra né sopra questa */
   const attaccaSopra = () => {
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     const righe = righeDellaSelezione();
     if(!righe.length){ setPal(null); alert('Metti il cursore nella riga da avvicinare a quella di sopra.'); return; }
     const prima = righe[0];
@@ -3403,7 +3677,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       if(/^(UL|OL)$/.test(sopra.tagName) && sopra.lastElementChild) sopra.lastElementChild.style.marginBottom = '0px';
     }
     salvaRange();
-    emit(true); setPal(null); ref.current.focus();
+    emit(true); setPal(null); ref.current.focus({preventScroll:true});
   };
   const spazioAttuale = (lato) => {
     const r = rangeRef.current;
@@ -3448,7 +3722,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     if(suOgniSelezione(()=>setCorpo(px))) return;
     const st = {fontSize: px + 'px'};
     if(applicaStileCelle(st)) return;
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     if(applicaStileTesto(st)) return;
     const bl = blocchiSelezionati();
     if(!bl.length) return;
@@ -3459,7 +3733,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     if(suOgniSelezione(()=>setFamiglia(v))) return;
     const st = {fontFamily: v};
     if(applicaStileCelle(st)) return;
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     if(v && applicaStileTesto(st)) return;
     const bl = blocchiSelezionati();
     if(!bl.length) return;
@@ -3472,7 +3746,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
 
   /* elenco con le caselle da spuntare: si accende e si spegne sullo stesso elenco */
   const elencoSpunte = () => {
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     let lista = listaCorrente();
     if(lista && lista.classList.contains('cklist')){
       lista.classList.remove('cklist');
@@ -3586,7 +3860,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     }
     if(n === 1) ol.removeAttribute('start'); else ol.setAttribute('start', n);
     try{
-      ref.current.focus();
+      ref.current.focus({preventScroll:true});
       const r = document.createRange(); r.selectNodeContents(li); r.collapse(false);
       const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
       salvaRange();
@@ -3619,7 +3893,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     }
     // il cursore torna alla fine della voce
     try{
-      ref.current.focus();
+      ref.current.focus({preventScroll:true});
       const r = document.createRange(); r.selectNodeContents(li); r.collapse(false);
       const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
       salvaRange();
@@ -3736,7 +4010,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     let cap = fig.querySelector('figcaption');
     if(!cap){ cap = document.createElement('figcaption'); fig.appendChild(cap); }
     lasciaImg();
-    ref.current.focus();
+    ref.current.focus({preventScroll:true});
     const r = document.createRange(); r.selectNodeContents(cap); r.collapse(false);
     const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(r);
   };
@@ -4042,7 +4316,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     const cella = cellaRef.current;
     setModo('sel'); applicaModo('sel');
     if(cella && cella.isConnected){ selRef.current = [cella]; attivaRef.current = cella; fuocoRef.current = cella; disegnaSel(); posizionaBox(cella); }
-    ref.current.focus();
+    ref.current.focus({preventScroll:true});
   };
 
   /* ═══ dove mettere i comandi della tabella ═══
@@ -5106,7 +5380,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       return;
     }
 
-    if(!daSelezione){ ref.current.focus(); ripristinaRange(); }
+    if(!daSelezione){ ref.current.focus({preventScroll:true}); ripristinaRange(); }
     const sel = window.getSelection();
     if(!sel || sel.isCollapsed){
       if(daSelezione) return;                       // niente selezione: resto in attesa
@@ -5231,7 +5505,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
 
   /* a capo dentro la cella, per chi non ha Maiusc+Invio (telefono) */
   const aCapoInCella = () => {
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     document.execCommand('insertLineBreak');
     emit();
   };
@@ -5319,7 +5593,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       emit(true);
       return;
     }
-    ref.current.focus(); ripristinaRange();
+    ref.current.focus({preventScroll:true}); ripristinaRange();
     document.execCommand('insertHTML', false, html + '<p><br></p>');
     emit(true);
   };
@@ -5331,7 +5605,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       setBusy('Inserisco la foto…');
       try{
         const dataUrl = await compressImage(f, 1600, 0.88, true);
-        ref.current.focus();
+        ref.current.focus({preventScroll:true});
         if(doveEra && doveEra.startContainer.isConnected){ const s = window.getSelection(); s.removeAllRanges(); s.addRange(doveEra); }
         document.execCommand('insertHTML', false, `<figure><img src="${dataUrl}" alt="immagine incollata"><figcaption></figcaption></figure><p><br></p>`);
         emit(true);
@@ -5349,7 +5623,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       try{
         const dataUrl = await compressImage(f);
         const cap = '';
-        ref.current.focus();
+        ref.current.focus({preventScroll:true});
         document.execCommand('insertHTML', false,
           `<figure><img src="${dataUrl}" alt="${f.name.replace(/"/g,'')}"><figcaption>${cap}</figcaption></figure><p><br></p>`);
         emit();
@@ -5362,7 +5636,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
   const addLinkDoc = () => {
     salvaRange();
     window.dispatchEvent(new CustomEvent('q-scegli-doc', {detail:{ quando: (d) => {
-      ref.current.focus(); ripristinaRange();
+      ref.current.focus({preventScroll:true}); ripristinaRange();
       const testo = (window.getSelection() && window.getSelection().toString()) || '';
       cmd('insertHTML', htmlLinkDoc(d, testo) + '&nbsp;');
     }}}));
@@ -5381,8 +5655,143 @@ function RichText({value, onChange, placeholder, docKey, ro}){
 
   const peso = kb(value);
 
+  /* ═══ trova e sostituisci, come in Word ═══
+     Le parole trovate si evidenziano senza toccare il testo (CSS Highlight); la sostituzione cambia
+     solo le lettere, così grassetto, colori e corpo restano quelli di prima. */
+  const [trova, setTrova] = useState(null);          // {q, r, maiusc, intera}
+  const [trovaN, setTrovaN] = useState({tot:0, i:0});
+  const trovaIdx = useRef(0);
+  const trovaInRef = useRef(null);
+  const trovaRx = (t) => {
+    if(!t || !t.q) return null;
+    let src = t.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if(t.intera) src = '(?<![\\p{L}\\p{N}_])' + src + '(?![\\p{L}\\p{N}_])';
+    try{ return new RegExp(src, 'gu' + (t.maiusc ? '' : 'i')); }catch(e){ return null; }
+  };
+  const RX_BLK = /^(P|DIV|LI|TD|TH|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|PRE|UL|OL|TABLE|TR|FIGURE)$/;
+  // tutte le corrispondenze, come intervalli sui nodi di testo (mai a cavallo di due righe o celle)
+  const trovaTutte = (t) => {
+    const rx = trovaRx(t); const root = ref.current;
+    if(!rx || !root) return [];
+    const nodi = []; let testo = '';
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n, bloccoPrima = null;
+    while((n = w.nextNode())){
+      let b = n.parentNode; while(b && b !== root && !(b.nodeType === 1 && RX_BLK.test(b.tagName))) b = b.parentNode;
+      if(nodi.length && b !== bloccoPrima) testo += '\n';
+      bloccoPrima = b;
+      nodi.push({n, da: testo.length}); testo += n.data;
+    }
+    const dove = (pos, fine) => {
+      let lo = 0, hi = nodi.length - 1;
+      while(lo < hi){ const m = (lo + hi + 1) >> 1; if(nodi[m].da <= pos - (fine ? 1 : 0)) lo = m; else hi = m - 1; }
+      return [nodi[lo].n, pos - nodi[lo].da];
+    };
+    const out = []; let m;
+    rx.lastIndex = 0;
+    while((m = rx.exec(testo))){
+      if(!m[0].length){ rx.lastIndex++; continue; }
+      const [a, ao] = dove(m.index, false), [z, zo] = dove(m.index + m[0].length, true);
+      try{ const r = document.createRange(); r.setStart(a, ao); r.setEnd(z, zo); out.push(r); }catch(e){}
+    }
+    return out;
+  };
+  const trovaMostra = (vai) => {
+    const tutte = trovaTutte(trova);
+    const tot = tutte.length;
+    if(trovaIdx.current >= tot) trovaIdx.current = 0;
+    const i = trovaIdx.current;
+    if(window.CSS && CSS.highlights && window.Highlight){
+      CSS.highlights.set('q-trova', new Highlight(...tutte));
+      if(tot) CSS.highlights.set('q-trova-cur', new Highlight(tutte[i])); else CSS.highlights.delete('q-trova-cur');
+    }
+    setTrovaN({tot, i});
+    if(vai && tot){
+      const r = tutte[i].getBoundingClientRect();
+      if(r.top < 140 || r.bottom > window.innerHeight - 60) window.scrollBy({top: r.top - window.innerHeight / 2.5, behavior:'smooth'});
+      if(!(window.CSS && CSS.highlights)){ const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(tutte[i]); }
+    }
+    return tutte;
+  };
+  const trovaSpegni = () => { try{ CSS.highlights.delete('q-trova'); CSS.highlights.delete('q-trova-cur'); }catch(e){} };
+  const trovaApri = () => {
+    const sl = window.getSelection();
+    let q = '';
+    if(sl && sl.rangeCount && !sl.isCollapsed && ref.current && ref.current.contains(sl.anchorNode)){
+      const t = sl.toString(); if(t.length < 80 && t.indexOf('\n') < 0) q = t;
+    }
+    setTrova(p=>({ q: q || (p && p.q) || '', r: (p && p.r) || '', maiusc: !!(p && p.maiusc), intera: !!(p && p.intera) }));
+    setTimeout(()=>{ if(trovaInRef.current){ trovaInRef.current.focus(); trovaInRef.current.select(); } }, 0);
+  };
+  const trovaChiudi = () => { setTrova(null); trovaSpegni(); if(ref.current) ref.current.focus({preventScroll:true}); };
+  const trovaPasso = (d) => {
+    const tot = trovaN.tot; if(!tot) return;
+    trovaIdx.current = (trovaIdx.current + d + tot) % tot;
+    trovaMostra(true);
+  };
+  // cambia le lettere dell'intervallo lasciando gli stili: il testo nuovo va nel primo pezzo
+  const sostituisciIn = (r, testo) => {
+    const a = r.startContainer, z = r.endContainer;
+    if(a === z){ a.replaceData(r.startOffset, r.endOffset - r.startOffset, testo); return; }
+    const w = document.createTreeWalker(ref.current, NodeFilter.SHOW_TEXT);
+    w.currentNode = a; const mezzo = []; let n;
+    while((n = w.nextNode()) && n !== z) mezzo.push(n);
+    const ao = r.startOffset, zo = r.endOffset;
+    a.replaceData(ao, a.data.length - ao, testo);
+    mezzo.forEach(x=>{ x.data = ''; });
+    z.deleteData(0, zo);
+  };
+  const trovaSostituisci = () => {
+    const tutte = trovaTutte(trova); if(!tutte.length) return;
+    const i = Math.min(trovaIdx.current, tutte.length - 1);
+    sostituisciIn(tutte[i], trova.r || '');
+    emit(true);
+    // resto sulla prossima corrispondenza (quella dopo il testo appena messo)
+    trovaIdx.current = i; trovaMostra(true);
+  };
+  const trovaSostituisciTutto = () => {
+    const tutte = trovaTutte(trova); if(!tutte.length) return;
+    for(let k = tutte.length - 1; k >= 0; k--) sostituisciIn(tutte[k], trova.r || '');
+    emit(true);
+    trovaIdx.current = 0;
+    const n = tutte.length;
+    trovaMostra(false);
+    setTrovaN(x=>({...x, fatte: n}));
+  };
+  useEffect(()=>{
+    if(!trova){ trovaSpegni(); return; }
+    trovaIdx.current = 0; trovaMostra(true);
+  }, [trova && trova.q, trova && trova.maiusc, trova && trova.intera]);
+  // il testo cambia mentre la barra è aperta: rifaccio il conto
+  useEffect(()=>{
+    if(!trova || !ref.current) return;
+    const el = ref.current; let t = null;
+    const f = () => { clearTimeout(t); t = setTimeout(()=>trovaMostra(false), 200); };
+    el.addEventListener('input', f);
+    return ()=>{ el.removeEventListener('input', f); clearTimeout(t); };
+  }, [!!trova, trova && trova.q, trova && trova.maiusc, trova && trova.intera]);
+  useEffect(()=>()=>trovaSpegni(), [docKey]);
+  // Ctrl/Cmd+F apre la ricerca, Ctrl/Cmd+H (o Cmd+Alt+F) la sostituzione: al posto di quella del browser
+  const trovaApriRef = useRef(trovaApri); trovaApriRef.current = trovaApri;
+  useEffect(()=>{
+    const k = (e) => {
+      if(!(e.ctrlKey || e.metaKey) || !ref.current) return;
+      const f = e.code === 'KeyF' || e.key === 'f' || e.key === 'F';
+      const h = (e.code === 'KeyH' || e.key === 'h' || e.key === 'H') && e.ctrlKey && !e.metaKey;
+      if(!f && !h) return;
+      const primo = document.querySelector('.rt');
+      const dentro = ref.current.closest('.rt-box') && ref.current.closest('.rt-box').contains(document.activeElement);
+      if(!dentro && primo !== ref.current) return;
+      if(!ref.current.offsetParent) return;
+      e.preventDefault(); e.stopPropagation();
+      trovaApriRef.current();
+    };
+    document.addEventListener('keydown', k, true);
+    return ()=>document.removeEventListener('keydown', k, true);
+  }, []);
+
   return (
-    <div>
+    <div className="rt-box">
       {ritaglio && <ModalRitaglio src={ritaglio.src} onClose={()=>setRitaglio(null)} onApply={applicaRitaglio}/>}
       {schizzo && (
         <div className="overlay" onMouseDown={e=>{ if(e.target===e.currentTarget && confirm('Chiudere senza inserire il disegno?')) setSchizzo(null); }}>
@@ -5420,7 +5829,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
               onChange={e=>setCorpoScritto(e.target.value.replace(/[^0-9.,]/g,''))}
               onKeyDown={e=>{
                 if(e.key === 'Enter'){ e.preventDefault(); corpoFatto.current = true; applicaCorpoScritto(true); }
-                else if(e.key === 'Escape'){ e.preventDefault(); setCorpoScritto(''); setCorpoFocus(false); ref.current.focus(); ripristinaRange(); }
+                else if(e.key === 'Escape'){ e.preventDefault(); setCorpoScritto(''); setCorpoFocus(false); ref.current.focus({preventScroll:true}); ripristinaRange(); }
                 else if(e.key === 'ArrowUp' || e.key === 'ArrowDown'){
                   e.preventDefault();
                   const n = parseFloat((corpoScritto || fmtVisto.corpo || '17').replace(',','.')) || 17;
@@ -5447,6 +5856,9 @@ function RichText({value, onChange, placeholder, docKey, ro}){
             {fmtVisto.fam.startsWith('X:') && <option value={fmtVisto.fam}>{fmtVisto.famNome}</option>}
             {FAMIGLIE.map(f=><option key={f.n} value={f.v || 'DEF'}>{f.n}</option>)}
           </select>
+          <button onClick={()=>trova ? trovaChiudi() : trovaApri()} className={trova ? 'on' : ''} title="Trova e sostituisci (Ctrl/Cmd+F)">
+            <svg className="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4.5 4.5"/></svg>
+          </button>
           </div>
           <div className="rt-schede">
             {SCHEDE_RT.map(([k, n])=>(
@@ -5455,6 +5867,35 @@ function RichText({value, onChange, placeholder, docKey, ro}){
             ))}
           </div>
         </div>
+        {trova && (
+          <div className="trova-bar" onMouseDown={e=>{ if(e.target.tagName !== 'INPUT') e.preventDefault(); }}>
+            <div className="trova-riga">
+              <input ref={trovaInRef} className="trova-in" value={trova.q} placeholder="Trova…" spellCheck={false}
+                onChange={e=>setTrova(t=>({...t, q: e.target.value}))}
+                onKeyDown={e=>{
+                  if(e.key === 'Enter'){ e.preventDefault(); trovaPasso(e.shiftKey ? -1 : 1); }
+                  else if(e.key === 'Escape'){ e.preventDefault(); trovaChiudi(); }
+                }}/>
+              <span className="trova-conta">{trova.q ? (trovaN.tot ? `${trovaN.i + 1} di ${trovaN.tot}` : 'nessuno') : ''}</span>
+              <button disabled={!trovaN.tot} onClick={()=>trovaPasso(-1)} title="Precedente (Maiusc+Invio)">↑</button>
+              <button disabled={!trovaN.tot} onClick={()=>trovaPasso(1)} title="Successivo (Invio)">↓</button>
+              <button className={'trova-opz'+(trova.maiusc?' on':'')} onClick={()=>setTrova(t=>({...t, maiusc: !t.maiusc}))} title="Distingui maiuscole e minuscole">Aa</button>
+              <button className={'trova-opz'+(trova.intera?' on':'')} onClick={()=>setTrova(t=>({...t, intera: !t.intera}))} title="Solo parole intere (per i numeri: 12 non trova 120)">ab|</button>
+              <button onClick={trovaChiudi} title="Chiudi (Esc)">✕</button>
+            </div>
+            <div className="trova-riga">
+              <input className="trova-in" value={trova.r} placeholder="Sostituisci con…" spellCheck={false}
+                onChange={e=>setTrova(t=>({...t, r: e.target.value}))}
+                onKeyDown={e=>{
+                  if(e.key === 'Enter'){ e.preventDefault(); (e.ctrlKey || e.metaKey) ? trovaSostituisciTutto() : trovaSostituisci(); }
+                  else if(e.key === 'Escape'){ e.preventDefault(); trovaChiudi(); }
+                }}/>
+              <button className="trova-az" disabled={!trovaN.tot} onClick={trovaSostituisci} title="Sostituisce quello evidenziato e passa al successivo (Invio)">Sostituisci</button>
+              <button className="trova-az" disabled={!trovaN.tot} onClick={trovaSostituisciTutto} title="Sostituisce tutte le corrispondenze del foglio (Ctrl/Cmd+Invio)">Tutti</button>
+              {trovaN.fatte ? <span className="trova-conta">{trovaN.fatte} sostituiti · Ctrl/Cmd+Z annulla</span> : null}
+            </div>
+          </div>
+        )}
         {schedaVista !== 'base' && (
         <div className="rt-pannello">
           {schedaVista === 'testo' && (<>
@@ -5928,7 +6369,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
             e.preventDefault();                       // incolla senza formato
             if(navigator.clipboard && navigator.clipboard.readText){
               navigator.clipboard.readText().then(t=>{
-                ref.current.focus(); ripristinaRange();
+                ref.current.focus({preventScroll:true}); ripristinaRange();
                 document.execCommand('insertText', false, t); emit();
               }).catch(()=>alert('Il browser non mi lascia leggere gli appunti: usa Ctrl+Maiusc+V del sistema.'));
             }
@@ -6061,7 +6502,7 @@ function AutoLine({value, onChange, placeholder, className, onEnter, autofocus})
   useEffect(()=>{ const h=()=>fit(); window.addEventListener('resize',h); return ()=>window.removeEventListener('resize',h); },[]);
   useEffect(()=>{
     if(autofocus && ref.current){
-      ref.current.focus();
+      ref.current.focus({preventScroll:true});
       ref.current.scrollIntoView({block:'center', behavior:'smooth'});
     }
   },[]);
@@ -6167,8 +6608,17 @@ function ActionRow({a, onChange, onRemove, sub, mv, onEnter, autofocus}){
 function SectionModal({sezione, onSave, onDelete, onClose, count, radici, parentIniziale, figlieDi, albero, ramoDi}){
   const [nome,setNome] = useState(sezione?sezione.nome:'');
   const [descrizione,setDescrizione] = useState(sezione?sezione.descrizione||'':'');
-  const [colore,setColore] = useState(sezione?sezione.colore:COLORS[0]);
+  /* colori già usati dalle altre cartelle: per una nuova propongo il primo libero */
+  const altre = (albero||[]).map(x=>x.s).filter(x=>!sezione || x.id !== sezione.id);
+  const usati = altre.map(x=>(x.colore||'').toLowerCase());
+  const [colore,setColore] = useState(()=> sezione ? sezione.colore : (COLORS.find(c=>usati.indexOf(c.toLowerCase()) < 0) || COLORS[0]));
   const [parentId,setParentId] = useState(sezione ? (sezione.parentId||'') : (parentIniziale||''));
+  const [hex,setHex] = useState('');
+  const rgb = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(c||''); if(!m) return null; const v = parseInt(m[1],16); return [v>>16, (v>>8)&255, v&255]; };
+  const distanza = (a, b) => { const x = rgb(a), y = rgb(b); if(!x || !y) return 999; return Math.sqrt((x[0]-y[0])**2 + (x[1]-y[1])**2 + (x[2]-y[2])**2); };
+  const simili = altre.filter(x=>distanza(x.colore, colore) < 45).map(x=>x.nome);
+  const personalizzato = COLORS.every(c=>c.toLowerCase() !== (colore||'').toLowerCase());
+  const scegliHex = (v) => { setHex(v); const t = v.trim().replace(/^#?/, '#'); if(/^#[0-9a-f]{6}$/i.test(t)) setColore(t.toLowerCase()); };
   const nuovo = !sezione;
   const haFiglie = sezione ? figlieDi(sezione.id).length > 0 : false;
   const fuori = sezione ? ramoDi(sezione.id) : [];          // non si mette dentro se stessa né dentro le sue cartelle
@@ -6199,9 +6649,21 @@ function SectionModal({sezione, onSave, onDelete, onClose, count, radici, parent
         <div className="f">
           <label>Colore</label>
           <div className="swatches">
-            {COLORS.map(c=>(
-              <button key={c} className={'sw'+(c===colore?' on':'')} style={{background:c}} onClick={()=>setColore(c)}/>
-            ))}
+            {COLORS.map(c=>{
+              const chi = altre.filter(x=>(x.colore||'').toLowerCase() === c.toLowerCase()).map(x=>x.nome);
+              return <button key={c} className={'sw'+(c===colore?' on':'')+(chi.length?' usato':'')} style={{background:c}} onClick={()=>{ setColore(c); setHex(''); }}
+                title={chi.length ? 'Già usato da: ' + chi.join(', ') : 'Libero'}/>;
+            })}
+            <label className={'sw sw-altro'+(personalizzato?' on':'')} title="Scegli un colore qualsiasi"
+              style={personalizzato ? {background:colore} : null}>
+              <input type="color" value={rgb(colore) ? colore : '#2f6f4e'} onChange={e=>{ setColore(e.target.value); setHex(e.target.value); }}/>
+              {!personalizzato && <span>+</span>}
+            </label>
+          </div>
+          <div className="sw-riga">
+            <span className="chip" style={{background:colore}}></span>
+            <input className="sw-hex" value={hex || colore} onChange={e=>scegliHex(e.target.value)} placeholder="#2f6f4e" maxLength={7} spellCheck={false}/>
+            <span className="spazio-sub">{simili.length ? '⚠ Molto simile a: ' + simili.join(', ') : 'I quadratini con il puntino sono già usati'}</span>
           </div>
         </div>
         <div className="modal-foot">
@@ -6331,8 +6793,9 @@ function AnteprimaStampa({doc, sezione, fmt, onSave, onClose, onCal}){
       try{
         await Promise.all(Array.from(host.querySelectorAll('img')).map(im => im.complete ? 0 : new Promise(r=>{ im.onload = im.onerror = r; setTimeout(r, 3000); })));
         try{ if(document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 1500))]); }catch(e){}
+        sistemaSovrapposti(host);
         const t = calcolaTagli(host, altPx);
-        if(vivo){ setContenuto(html); setPagine(t); }
+        if(vivo){ setContenuto(host.firstChild.innerHTML); setPagine(t); }
       } finally { host.remove(); }
     })();
     return ()=>{ vivo = false; };
@@ -6380,19 +6843,46 @@ function AnteprimaStampa({doc, sezione, fmt, onSave, onClose, onCal}){
     const resto = (p.spazio || []).filter(x=>x[0] !== k);
     return { ...p, spazio: v ? [...resto, [k, v]] : resto };
   });
+  /* quanto si può salire senza finire sopra il testo del blocco precedente (in mm, numero negativo o zero):
+     si mangia solo lo spazio vuoto in mezzo, mai le righe scritte */
+  const bordiTesto = (el) => {
+    let su = Infinity, giu = -Infinity;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t; const rg = document.createRange();
+    while((t = w.nextNode())){
+      if(!t.textContent.trim()) continue;
+      rg.selectNodeContents(t);
+      Array.from(rg.getClientRects()).forEach(r=>{ if(r.height > 0){ su = Math.min(su, r.top); giu = Math.max(giu, r.bottom); } });
+    }
+    el.querySelectorAll('img, table, figure, hr').forEach(x=>{ const r = x.getBoundingClientRect(); if(r.height > 0){ su = Math.min(su, r.top); giu = Math.max(giu, r.bottom); } });
+    return [su, giu];
+  };
+  const limiteSu = (k) => {
+    const box = pagRef.current; if(!box) return -60;
+    const el = box.querySelector(`.st-pag [data-k="${CSS.escape(k)}"]`); if(!el) return -60;
+    let prima = el.previousElementSibling;
+    while(prima && !(prima.matches && prima.matches('[data-k]'))) prima = prima.previousElementSibling;
+    if(!prima) return Math.min(0, spazioDi(k));
+    const [suQui] = bordiTesto(el), [, giuPrima] = bordiTesto(prima);
+    if(!isFinite(suQui) || !isFinite(giuPrima)) return Math.min(0, spazioDi(k));
+    const vuoto = (suQui - giuPrima) / scala - 6;          // 6 px di respiro tra le due righe
+    return Math.min(0, spazioDi(k) - Math.max(0, vuoto) / pxMm);
+  };
   // trascinando un blocco nell'anteprima lo sposto più su o più giù nel foglio
   const tira = useRef(null);
   const giuSuPagina = (e) => {
     if(e.button !== undefined && e.button !== 0) return;
     const u = e.target.closest('.st-pag [data-k]');
     if(!u) return;
-    tira.current = { k: u.getAttribute('data-k'), y0: e.clientY, base: spazioDi(u.getAttribute('data-k')), mosso: false };
+    const k = u.getAttribute('data-k');
+    tira.current = { k, y0: e.clientY, base: spazioDi(k), min: limiteSu(k), mosso: false };
   };
   const muoviPagina = (e) => {
     const t = tira.current; if(!t) return;
-    const dy = (e.clientY - t.y0) / scala;
+    let dy = (e.clientY - t.y0) / scala;
     if(!t.mosso && Math.abs(dy) < 4) return;
     t.mosso = true; e.preventDefault();
+    // più su di così finirebbe sopra il blocco precedente: mi fermo lì
+    if(t.base + dy / pxMm < t.min) dy = (t.min - t.base) * pxMm;
     t.mm = t.base + dy / pxMm;
     pagRef.current.querySelectorAll(`.st-pag [data-k="${CSS.escape(t.k)}"]`).forEach(el=>{ el.style.transform = `translateY(${dy}px)`; el.style.opacity = '.85'; });
   };
@@ -6416,16 +6906,21 @@ function AnteprimaStampa({doc, sezione, fmt, onSave, onClose, onCal}){
   };
   useEffect(()=>{
     if(!sel || !pagRef.current) return;
-    const el = pagRef.current.querySelector(`.st-pag [data-k="${CSS.escape(sel)}"]`);
+    /* ogni pagina contiene tutto il documento, ritagliato: cerco la copia che si vede davvero.
+       Prima usavo la prima copia con scrollIntoView, che faceva scorrere il ritaglio della pagina 1
+       e la riempiva con il testo delle pagine dopo */
+    const copie = Array.from(pagRef.current.querySelectorAll(`.st-pag [data-k="${CSS.escape(sel)}"]`));
+    const el = copie.find(x=>{ const clip = x.closest('.pdfdoc') && x.closest('.pdfdoc').parentElement; if(!clip) return false;
+      const r = x.getBoundingClientRect(), c = clip.getBoundingClientRect(); return r.bottom > c.top + 1 && r.top < c.bottom - 1; });
     if(el){ const box = pagRef.current.getBoundingClientRect(), r = el.getBoundingClientRect();
-      if(r.top < box.top || r.top > box.bottom - 60) el.scrollIntoView({block:'center'}); }
+      if(r.top < box.top || r.top > box.bottom - 60) pagRef.current.scrollTop += r.top - box.top - box.height / 2 + 20; }
   }, [sel, pagine]);
 
   const nomeFile = (doc.titolo||'documento') + (doc.data ? ' ' + doc.data : '');
   const esporta = async (modo) => {
     onSave(daSalvare(), true);
     const inner = applicaStampa(base, st);
-    if(modo === 'stampa'){ printFallback(doc.titolo||'Documento', inner, o); return; }
+    if(modo === 'stampa'){ printFallback(doc.titolo||'Documento', senzaSovrapposti(inner, o), o); return; }
     setBusy('PDF…');
     try{ await exportPdf(doc.titolo||'Documento', inner, nomeFile, {...o, pdf:'alta'}); } finally { setBusy(''); }
   };
@@ -6480,7 +6975,7 @@ function AnteprimaStampa({doc, sezione, fmt, onSave, onClose, onCal}){
                     <button className={ha('insieme', u.k) ? 'on' : ''} onClick={()=>alterna('insieme', u.k)} title="Non spezzarlo fra due pagine">Tutto insieme</button>
                     <button className={ha('via', u.k) ? 'on' : ''} onClick={()=>alterna('via', u.k)}>Escludi</button>
                     <span className="st-sp">
-                      <button onClick={()=>metiSpazio(u.k, spazioDi(u.k) - 5)} title="Avvicina il blocco a quello sopra (5 mm)">↥ Più su</button>
+                      <button onClick={()=>metiSpazio(u.k, Math.max(limiteSu(u.k), spazioDi(u.k) - 5))} title="Avvicina il blocco a quello sopra (5 mm)">↥ Più su</button>
                       <button onClick={()=>metiSpazio(u.k, spazioDi(u.k) + 5)} title="Allontana il blocco da quello sopra (5 mm)">↧ Più giù</button>
                       <span className="st-mm">{spazioDi(u.k) ? (spazioDi(u.k) > 0 ? '+' : '') + spazioDi(u.k) + ' mm' : 'posizione normale'}</span>
                       {!!spazioDi(u.k) && <button onClick={()=>metiSpazio(u.k, 0)}>Azzera</button>}
@@ -9018,6 +9513,22 @@ function App(){
   });
   useEffect(()=>coda.ascolta(setInAttesa), []);
   const [mobileView,setMobileView] = useState('nav'); // nav | doc
+  /* larghezza delle colonne di sinistra, regolabile trascinando il bordo; ricordata su questo dispositivo */
+  const [larg,setLarg] = useState(()=>{ const v = local.get('proloco:larghezze') || {}; return {sez: v.sez || 216, lista: v.lista || 296}; });
+  const [trascinoCol,setTrascinoCol] = useState(null);
+  const LIMITI = {sez:[150, 440], lista:[200, 640]};
+  const iniziaLarg = (quale) => (e) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = larg[quale];
+    setTrascinoCol(quale); document.body.classList.add('col-trascino');
+    let ultimo = larg;
+    const mv = (ev) => { const [mn, mx] = LIMITI[quale]; const w = Math.round(Math.max(mn, Math.min(mx, w0 + ev.clientX - x0)));
+      setLarg(p => { ultimo = {...p, [quale]: w}; return ultimo; }); };
+    const su = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', su);
+      document.body.classList.remove('col-trascino'); setTrascinoCol(null); local.set('proloco:larghezze', ultimo); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', su);
+  };
+  const larghezzaNormale = (quale) => setLarg(p => { const n = {...p, [quale]: quale === 'sez' ? 216 : 296}; local.set('proloco:larghezze', n); return n; });
   /* sul telefono, se il documento aperto sparisce (eliminato, cestinato, archiviato da un altro dispositivo…)
      si torna all'elenco: prima restava una pagina vuota "Nessun documento aperto" senza via d'uscita */
   useEffect(()=>{
@@ -9233,21 +9744,27 @@ function App(){
             const sotto = figlieDi(f.id);
             const nRamo = countRamo(f.id), todoR = todoRamo(f.id);
             return (
-              <div key={f.id} className={'gruppo-cart'+(espansa?' aperta':'')+(liv?' sotto':'')} style={{borderLeft:'3px solid '+f.colore}}>
+              <div key={f.id} className={'gruppo-cart'+(espansa?' aperta':'')+(liv?' sotto':'')+(dragSu===f.id?' drop':'')} style={{borderLeft:'3px solid '+f.colore}}
+                /* si può lasciare il documento in tutta l'area della cartella, anche in mezzo ai suoi documenti;
+                   tenendolo sopra una cartella chiusa per un attimo, si apre da sola */
+                onDragOver={e=>{ e.preventDefault(); e.stopPropagation(); scorriTrascinando(e);
+                  if(dragSu !== f.id) setDragSu(f.id);
+                  if(!espansa && !apriTimer.current[f.id]) apriTimer.current[f.id] = setTimeout(()=>{ apriTimer.current[f.id] = null;
+                    setAperte(p=>{ if(p[f.id]) return p; const n = {...p, [f.id]: true}; local.set('proloco:cartAperte', n); return n; }); }, 700); }}
+                onDragLeave={e=>{ if(!e.currentTarget.contains(e.relatedTarget)){ if(dragSu === f.id) setDragSu(null); clearTimeout(apriTimer.current[f.id]); apriTimer.current[f.id] = null; } }}
+                onDrop={e=>{
+                  e.preventDefault(); e.stopPropagation();
+                  clearTimeout(apriTimer.current[f.id]); apriTimer.current[f.id] = null;
+                  const ids = e.dataTransfer.getData('text/plain').split(',').filter(Boolean);
+                  ids.forEach(id=>spostaDoc(id, f.id));
+                  setDragSu(null); setScelti([]);
+                  setAperte(p=>({...p,[f.id]:true}));
+                }}>
                 <button className={'riga-cart'+(dragSu===f.id?' drop':'')} style={{background: tinta(f.colore, espansa ? 0.09 : 0.055)}}
-                  onClick={()=>apriChiudi(f.id)}
-                  onDragOver={e=>{e.preventDefault(); setDragSu(f.id);}}
-                  onDragLeave={()=>setDragSu(null)}
-                  onDrop={e=>{
-                    e.preventDefault();
-                    const ids = e.dataTransfer.getData('text/plain').split(',').filter(Boolean);
-                    ids.forEach(id=>spostaDoc(id, f.id));
-                    setDragSu(null); setScelti([]);
-                    setAperte(p=>({...p,[f.id]:true}));
-                  }}>
+                  onClick={()=>apriChiudi(f.id)}>
                   <span className="tri">{espansa ? '▾' : '▸'}</span>
                   <span className="ic" style={{color:f.colore}}>▣</span>
-                  <span className="t">{f.nome}</span>
+                  <span className="t" title={f.nome}>{f.nome}</span>
                   {todoR > 0 &&
                     <span className="q todo" title="cose ancora da fare in questa cartella">{todoR}</span>}
                   <span className="q">{nRamo || ''}</span>
@@ -9283,7 +9800,7 @@ function App(){
                         setSelDoc(d.id); setMobileView('doc');
                       }}>
                       {selMulti && <span className={'segno'+(scelti.indexOf(d.id)>=0?' on':'')}>✓</span>}
-                      <div className="t">{d.titolo||'Senza titolo'}</div>
+                      <div className="t" title={d.titolo||''}>{d.titolo||'Senza titolo'}</div>
                       <div className="m">
                         {d.data && <span>{fmtDate(d.data)}</span>}
                         {d.tipo==='riunione' && <span className="tag meet">{d.stato||'riunione'}</span>}
@@ -9302,6 +9819,15 @@ function App(){
             );
   };
   const [dragSu,setDragSu] = useState(null);       // dove sto trascinando
+  const apriTimer = useRef({});                    // cartelle chiuse che si aprono tenendoci sopra un documento
+  /* trascinando vicino al bordo alto o basso dell'elenco, l'elenco scorre da solo */
+  const scorriTrascinando = (e) => {
+    const box = e.currentTarget.closest ? e.currentTarget.closest('.list') : null;
+    if(!box) return;
+    const r = box.getBoundingClientRect(), zona = 60;
+    if(e.clientY < r.top + zona) box.scrollTop -= Math.ceil((r.top + zona - e.clientY) / 4);
+    else if(e.clientY > r.bottom - zona) box.scrollTop += Math.ceil((e.clientY - (r.bottom - zona)) / 4);
+  };
   const [selMulti,setSelMulti] = useState(false);  // modalità "scegli più documenti"
   const [scelti,setScelti] = useState([]);         // id dei documenti scelti
   const [modalSposta,setModalSposta] = useState(null);
@@ -10134,7 +10660,7 @@ function App(){
     : (window.innerWidth<=900 && mobileView==='nav' && col==='doc') ? ' hide-m' : '';
 
   return (
-    <div className={'app'+(puoScrivere?'':' sola')}>
+    <div className={'app'+(puoScrivere?'':' sola')} style={{'--w-sez': larg.sez + 'px', '--w-lista': larg.lista + 'px'}}>
       {HAS_FB && (!inLinea || inAttesa > 0) && (
         <div className={'offline-barra' + (inLinea ? ' invio' : '')} role="status">
           {!inLinea
@@ -10144,6 +10670,8 @@ function App(){
       )}
       {/* colonna sezioni */}
       <div className={'col-sections'+mobileHide('nav')}>
+        <div className={'col-resize'+(trascinoCol==='sez'?' attivo':'')} onPointerDown={iniziaLarg('sez')} onDoubleClick={()=>larghezzaNormale('sez')}
+          title="Trascina per allargare o stringere · doppio clic: larghezza normale"></div>
         <div className="brand">
           <span className={'dot'+(HAS_FB?'':' off')} title={HAS_FB?'Sincronizzato':'Solo su questo dispositivo'}></span>
           <h1>{APP_NOME}</h1>
@@ -10191,7 +10719,7 @@ function App(){
                 onDragLeave={()=>setDragSu(null)}
                 onDrop={e=>{e.preventDefault(); spostaDoc(e.dataTransfer.getData('text/plain'), s.id); setDragSu(null);}}>
                 <span className="chip" style={{background:s.colore}}></span>
-                <span className="name">{s.nome}</span>
+                <span className="name" title={s.nome}>{s.nome}</span>
                 {todoRamo(s.id)>0 && <span className="n todo" title="cose ancora da fare qui dentro">{todoRamo(s.id)}</span>}
                 <span className="n">{countRamo(s.id)||''}</span>
                 <span className="edit" onClick={e=>{e.stopPropagation(); setModalSez({sezione:s});}}>✎</span>
@@ -10215,6 +10743,8 @@ function App(){
 
       {/* colonna elenco */}
       <div className={'col-list'+mobileHide('list')}>
+        <div className={'col-resize'+(trascinoCol==='lista'?' attivo':'')} onPointerDown={iniziaLarg('lista')} onDoubleClick={()=>larghezzaNormale('lista')}
+          title="Trascina per allargare o stringere · doppio clic: larghezza normale"></div>
         <div className="list-head">
           <h2>{q.trim()? 'Risultati' : selSez==='ATTIVITA'? 'Attività' : selSez==='SPAZIO'? 'Spazio' : selSez==='CALENDARIO'? 'Calendario' : selSez==='UTENTI'? 'Utenti'
              : selSez==='CESTINO'? 'Cestino' : selSez==='ARCHIVIO'? 'Archivio'
@@ -10255,7 +10785,18 @@ function App(){
           <button className="btn sm" disabled={pdfBusy} onClick={()=>esportaSezione('pdf')} title="Esporta l'elenco in PDF">{pdfBusy?'PDF…':'PDF'}</button>
         </div>
         )}
-        <div className="list">
+        <div className={'list'+(dragSu==='ELENCO'?' drop-elenco':'')}
+          onDragOver={e=>{ if(!(e.dataTransfer.types||[]).includes('text/plain')) return; scorriTrascinando(e);
+            if(selSez && sezioni[selSez] && !q.trim()){ e.preventDefault(); if(dragSu !== 'ELENCO') setDragSu('ELENCO'); } }}
+          onDragLeave={e=>{ if(!e.currentTarget.contains(e.relatedTarget) && dragSu === 'ELENCO') setDragSu(null); }}
+          onDrop={e=>{
+            // lasciato fuori dalle cartelle: il documento torna nella sezione aperta
+            if(!(selSez && sezioni[selSez]) || q.trim()) return;
+            e.preventDefault();
+            const ids = e.dataTransfer.getData('text/plain').split(',').filter(Boolean);
+            ids.forEach(id=>{ const d = documenti[id]; if(d && d.sezioneId !== selSez) spostaDoc(id, selSez); });
+            setDragSu(null); setScelti([]);
+          }}>
           {!q.trim() && selSez && selSez!=='ATTIVITA' && selSez!=='SPAZIO' && selSez!=='CESTINO' && selSez!=='ARCHIVIO' && selSez!=='CALENDARIO' && selSez!=='UTENTI' && figlieDi(selSez).map(f=>cartellaAlbero(f, 0))}
           {docList.length===0 && !figlieDi(selSez||'').length && (
             <div className="empty">
@@ -10290,7 +10831,7 @@ function App(){
                   setSelDoc(d.id); setMobileView('doc');
                 }}>
                 {selMulti && <span className={'segno'+(scelti.indexOf(d.id)>=0?' on':'')}>✓</span>}
-                <div className="t">{d.titolo||'Senza titolo'}</div>
+                <div className="t" title={d.titolo||''}>{d.titolo||'Senza titolo'}</div>
                 <div className="m">
                   {d.data && <span>{fmtDate(d.data)}</span>}
                   {d.tipo==='riunione' && <span className="tag meet">{d.stato||'riunione'}</span>}
