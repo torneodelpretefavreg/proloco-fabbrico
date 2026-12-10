@@ -99,7 +99,7 @@ service cloud.firestore {
     // Statistiche: un documento al giorno con soli contatori; il sito può solo aggiungere 1
     function statOk(n, o) {
       let k = n.diff(o).affectedKeys();
-      return k.hasOnly(['pv', 'in', 'p_home', 'p_archivio', 'p_lotteria', 'p_privacy', 'p_altro', 'f_diretto', 'f_google', 'f_instagram', 'f_facebook', 'f_whatsapp', 'f_piazza', 'f_altro', 'd_mobile', 'd_desktop'])
+      return k.hasOnly(['pv', 'in', 'p_home', 'p_archivio', 'p_lotteria', 'p_privacy', 'p_altro', 'p_eventi', 'p_tesseramento', 'p_chisiamo', 'p_trasparenza', 'p_piazza', 'p_contatti', 'f_diretto', 'f_google', 'f_instagram', 'f_facebook', 'f_whatsapp', 'f_piazza', 'f_altro', 'd_mobile', 'd_desktop'])
         && k.hasAll(['pv']) && k.size() <= 5
         && (!k.hasAny(['pv']) || n['pv'] == o.get('pv', 0) + 1)
         && (!k.hasAny(['in']) || n['in'] == o.get('in', 0) + 1)
@@ -108,6 +108,12 @@ service cloud.firestore {
         && (!k.hasAny(['p_lotteria']) || n['p_lotteria'] == o.get('p_lotteria', 0) + 1)
         && (!k.hasAny(['p_privacy']) || n['p_privacy'] == o.get('p_privacy', 0) + 1)
         && (!k.hasAny(['p_altro']) || n['p_altro'] == o.get('p_altro', 0) + 1)
+        && (!k.hasAny(['p_eventi']) || n['p_eventi'] == o.get('p_eventi', 0) + 1)
+        && (!k.hasAny(['p_tesseramento']) || n['p_tesseramento'] == o.get('p_tesseramento', 0) + 1)
+        && (!k.hasAny(['p_chisiamo']) || n['p_chisiamo'] == o.get('p_chisiamo', 0) + 1)
+        && (!k.hasAny(['p_trasparenza']) || n['p_trasparenza'] == o.get('p_trasparenza', 0) + 1)
+        && (!k.hasAny(['p_piazza']) || n['p_piazza'] == o.get('p_piazza', 0) + 1)
+        && (!k.hasAny(['p_contatti']) || n['p_contatti'] == o.get('p_contatti', 0) + 1)
         && (!k.hasAny(['f_diretto']) || n['f_diretto'] == o.get('f_diretto', 0) + 1)
         && (!k.hasAny(['f_google']) || n['f_google'] == o.get('f_google', 0) + 1)
         && (!k.hasAny(['f_instagram']) || n['f_instagram'] == o.get('f_instagram', 0) + 1)
