@@ -632,14 +632,10 @@ const EXTRA_APPS = [
     desc:"Il sito pubblico: prossimo evento, calendario, lotteria, articoli e tesseramento.",
     url:"https://torneodelpretefavreg.github.io/prolocofabbrico/",
     tags:["Sito","Pubblico"], group:"Pro Loco Fabbrico" },
-  { icon:"✏️", name:"Modifica sito Pro Loco",
-    desc:"Pannello per cambiare eventi, articoli, lotteria, direttivo e contatti del sito. Si entra con GitHub.",
-    url:"https://app.pagescms.org/github/torneodelpretefavreg/prolocofabbrico/main",
-    tags:["Sito","Gestione"], group:"Pro Loco Fabbrico" },
-  { icon:"📊", name:"Area admin del sito",
-    desc:"Statistiche delle visite, stato della pubblicazione e dati del sito ancora da completare.",
+  { icon:"✏️", name:"Area riservata del sito",
+    desc:"Modifica eventi, articoli, lotteria e contatti; statistiche delle visite, iscrizioni online e newsletter. Stesso utente del gestionale.",
     url:"https://torneodelpretefavreg.github.io/prolocofabbrico/admin.html",
-    tags:["Sito","Statistiche"], group:"Pro Loco Fabbrico" }
+    tags:["Sito","Gestione","Firebase"], group:"Pro Loco Fabbrico", locked:true }
 ];
 
 const K_APPS  = "proloco_apps_v1";
@@ -981,16 +977,23 @@ function startSync(){
     const v = snap.exists ? snap.data() : null;
     const localRec = readJSON(K_APPS, null);
 
-    if(v && v.list && (v.mig || 0) < 7 && !cached){
+    if(v && v.list && (v.mig || 0) < 8 && !cached){
       // aggiornamento una tantum: la Cassa passa alla nuova app multi-evento,
       // poi aggiungo le app di EXTRA_APPS che mancano (Cassa, Vigilia, Piani, Inventory,
-      // e dalla versione 7 sito pubblico, pannello di modifica e area admin del sito)
+      // e dalla versione 7 sito pubblico, pannello di modifica e area admin del sito;
+      // dalla 8 il pannello Pages CMS e l'area admin diventano un'unica "Area riservata del sito")
       // e la card della Cassa prende nome, descrizione ed etichette della nuova CassaPro
       const nuovaCassa = EXTRA_APPS[0];
       apps = v.list.map(function(a){
         if(!/\/(cassafestival|cassa-eventi)\/?$/.test(a.url || "")) return a;
         return Object.assign({}, a, { url:nuovaCassa.url, name:nuovaCassa.name,
           desc:nuovaCassa.desc, tags:nuovaCassa.tags.slice(), locked:true });
+      });
+      // versione 8: tolgo la scheda di Pages CMS e rinomino quella dell'area admin
+      apps = apps.filter(function(a){ return !/app\.pagescms\.org/.test(a.url || ""); }).map(function(a){
+        if(!/prolocofabbrico\/admin\.html$/.test(a.url || "")) return a;
+        const nuova = EXTRA_APPS.filter(function(x){ return /admin\.html$/.test(x.url); })[0];
+        return Object.assign({}, a, { name:nuova.name, desc:nuova.desc, icon:nuova.icon, tags:nuova.tags.slice(), locked:true });
       });
       EXTRA_APPS.forEach(function(x){
         if(!apps.some(function(a){ return (a.url || "").replace(/\/$/, "") === x.url.replace(/\/$/, ""); })) apps.push(seed(x));
@@ -1049,7 +1052,7 @@ function startSync(){
 }
 
 function saveApps(){
-  const rec = {list:apps, ts:Date.now(), mig:7};
+  const rec = {list:apps, ts:Date.now(), mig:8};
   localStorage.setItem(K_APPS, JSON.stringify(rec));
   if(ref) ref.doc("apps").set(clean(rec)).catch(function(err){
     toast("Programmi non salvati sul database: " + (err && err.message ? err.message : "errore"));

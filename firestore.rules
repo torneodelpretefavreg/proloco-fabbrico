@@ -74,5 +74,95 @@ service cloud.firestore {
       allow read: if attivo();
       allow write: if admin();
     }
+
+    // ===================== SITO PUBBLICO (prolocofabbrico) =====================
+    // Usa le funzioni attivo() e admin() già definite più in alto.
+
+    function testo(v, max) { return v is string && v.size() <= max; }
+
+    // Contenuti del sito: li legge chiunque, li modifica il direttivo dall'area riservata
+    match /sito_contenuti/{id} {
+      allow read: if true;
+      allow write: if attivo() && id in ['sito', 'prossimo', 'eventi', 'articoli', 'direttivo', 'documenti', 'lotteria', 'piazza', 'associazione'];
+    }
+
+    // Locandine, foto e PDF caricati dall'area riservata (massimo circa 1 MB ciascuno)
+    match /sito_media/{id} {
+      allow read: if true;
+      allow create, update: if attivo() && request.resource.data.data is string && request.resource.data.data.size() < 1048000;
+      allow delete: if attivo();
+    }
+
+    // Statistiche: un documento al giorno con soli contatori; il sito può solo aggiungere 1
+    function statOk(n, o) {
+      let k = n.diff(o).affectedKeys();
+      return k.hasOnly(['pv', 'in', 'p_home', 'p_archivio', 'p_lotteria', 'p_privacy', 'p_altro', 'f_diretto', 'f_google', 'f_instagram', 'f_facebook', 'f_whatsapp', 'f_piazza', 'f_altro', 'd_mobile', 'd_desktop'])
+        && k.hasAll(['pv']) && k.size() <= 5
+        && (!k.hasAny(['pv']) || n['pv'] == o.get('pv', 0) + 1)
+        && (!k.hasAny(['in']) || n['in'] == o.get('in', 0) + 1)
+        && (!k.hasAny(['p_home']) || n['p_home'] == o.get('p_home', 0) + 1)
+        && (!k.hasAny(['p_archivio']) || n['p_archivio'] == o.get('p_archivio', 0) + 1)
+        && (!k.hasAny(['p_lotteria']) || n['p_lotteria'] == o.get('p_lotteria', 0) + 1)
+        && (!k.hasAny(['p_privacy']) || n['p_privacy'] == o.get('p_privacy', 0) + 1)
+        && (!k.hasAny(['p_altro']) || n['p_altro'] == o.get('p_altro', 0) + 1)
+        && (!k.hasAny(['f_diretto']) || n['f_diretto'] == o.get('f_diretto', 0) + 1)
+        && (!k.hasAny(['f_google']) || n['f_google'] == o.get('f_google', 0) + 1)
+        && (!k.hasAny(['f_instagram']) || n['f_instagram'] == o.get('f_instagram', 0) + 1)
+        && (!k.hasAny(['f_facebook']) || n['f_facebook'] == o.get('f_facebook', 0) + 1)
+        && (!k.hasAny(['f_whatsapp']) || n['f_whatsapp'] == o.get('f_whatsapp', 0) + 1)
+        && (!k.hasAny(['f_piazza']) || n['f_piazza'] == o.get('f_piazza', 0) + 1)
+        && (!k.hasAny(['f_altro']) || n['f_altro'] == o.get('f_altro', 0) + 1)
+        && (!k.hasAny(['d_mobile']) || n['d_mobile'] == o.get('d_mobile', 0) + 1)
+        && (!k.hasAny(['d_desktop']) || n['d_desktop'] == o.get('d_desktop', 0) + 1);
+    }
+    match /sito_stats/{day} {
+      allow read: if attivo();
+      allow create: if day.matches('^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$') && statOk(request.resource.data, {});
+      allow update: if statOk(request.resource.data, resource.data);
+      allow delete: if admin();
+    }
+
+    // Richieste di tesseramento: chiunque può inviarne una, solo il direttivo le vede e le gestisce
+    match /sito_iscrizioni/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['tipo', 'categoria', 'nome', 'cognome', 'nascita_luogo', 'nascita_data', 'cf', 'indirizzo', 'cap', 'comune', 'provincia', 'telefono', 'email', 'genitore', 'genitore_cf', 'pagamento', 'c_statuto', 'c_privacy', 'c_foto', 'c_newsletter', 'c_volontario', 'stato', 'ts'])
+        && request.resource.data.keys().hasAll(['tipo', 'categoria', 'nome', 'cognome', 'nascita_luogo', 'nascita_data', 'cf', 'indirizzo', 'cap', 'comune', 'provincia', 'telefono', 'email', 'pagamento', 'c_statuto', 'c_privacy', 'stato', 'ts'])
+        && request.resource.data.stato == 'nuova'
+        && request.resource.data.ts == request.time
+        && request.resource.data.c_privacy == true && request.resource.data.c_statuto == true
+        && isc(request.resource.data);
+      allow read, update, delete: if attivo();
+    }
+    function isc(d) {
+      return testo(d.get('tipo', ''), 120)
+        && testo(d.get('categoria', ''), 120)
+        && testo(d.get('nome', ''), 120)
+        && testo(d.get('cognome', ''), 120)
+        && testo(d.get('nascita_luogo', ''), 120)
+        && testo(d.get('nascita_data', ''), 120)
+        && testo(d.get('cf', ''), 120)
+        && testo(d.get('indirizzo', ''), 120)
+        && testo(d.get('cap', ''), 120)
+        && testo(d.get('comune', ''), 120)
+        && testo(d.get('provincia', ''), 120)
+        && testo(d.get('telefono', ''), 120)
+        && testo(d.get('email', ''), 120)
+        && testo(d.get('genitore', ''), 120)
+        && testo(d.get('genitore_cf', ''), 120)
+        && testo(d.get('pagamento', ''), 120)
+        && d.get('c_foto', false) is bool
+        && d.get('c_newsletter', false) is bool
+        && d.get('c_volontario', false) is bool;
+    }
+
+    // Newsletter: chiunque può iscriversi, solo il direttivo vede l'elenco
+    match /sito_newsletter/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['email', 'fonte', 'ts'])
+        && testo(request.resource.data.email, 120)
+        && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && request.resource.data.fonte in ['sito', 'tesseramento']
+        && request.resource.data.ts == request.time;
+      allow read, delete: if attivo();
+    }
+    // =================== fine SITO PUBBLICO ===================
   }
 }
