@@ -75,6 +75,9 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    // Hub della Pro Loco
+    match /hub/{id} { allow read, write: if attivo(); }
+
     // ===================== SITO PUBBLICO (prolocofabbrico) =====================
     // Usa le funzioni attivo() e admin() già definite più in alto.
 
@@ -122,34 +125,22 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
-    // Richieste di tesseramento: chiunque può inviarne una, solo il direttivo le vede e le gestisce
+    // Domande di adesione dal sito (modulo ufficiale): chiunque può inviarne una, solo il direttivo le vede e le gestisce
     match /sito_iscrizioni/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['tipo', 'categoria', 'nome', 'cognome', 'nascita_luogo', 'nascita_data', 'cf', 'indirizzo', 'cap', 'comune', 'provincia', 'telefono', 'email', 'genitore', 'genitore_cf', 'pagamento', 'c_statuto', 'c_privacy', 'c_foto', 'c_newsletter', 'c_volontario', 'stato', 'ts'])
-        && request.resource.data.keys().hasAll(['tipo', 'categoria', 'nome', 'cognome', 'nascita_luogo', 'nascita_data', 'cf', 'indirizzo', 'cap', 'comune', 'provincia', 'telefono', 'email', 'pagamento', 'c_statuto', 'c_privacy', 'stato', 'ts'])
+      allow create: if request.resource.data.keys().hasOnly(['nome', 'cognome', 'nascita_luogo', 'nascita_prov', 'nascita_data', 'cf', 'comune', 'provincia', 'indirizzo', 'telefono', 'email', 'c_statuto', 'c_privacy', 'assicurazione', 'c_newsletter', 'c_volontario', 'stato', 'ts'])
+        && request.resource.data.keys().hasAll(['nome', 'cognome', 'nascita_luogo', 'nascita_prov', 'nascita_data', 'cf', 'comune', 'provincia', 'indirizzo', 'telefono', 'email', 'c_statuto', 'c_privacy', 'assicurazione', 'stato', 'ts'])
         && request.resource.data.stato == 'nuova'
         && request.resource.data.ts == request.time
         && request.resource.data.c_privacy == true && request.resource.data.c_statuto == true
+        && request.resource.data.assicurazione in ['consento', 'non consento']
         && isc(request.resource.data);
       allow read, update, delete: if attivo();
     }
     function isc(d) {
-      return testo(d.get('tipo', ''), 120)
-        && testo(d.get('categoria', ''), 120)
-        && testo(d.get('nome', ''), 120)
-        && testo(d.get('cognome', ''), 120)
-        && testo(d.get('nascita_luogo', ''), 120)
-        && testo(d.get('nascita_data', ''), 120)
-        && testo(d.get('cf', ''), 120)
-        && testo(d.get('indirizzo', ''), 120)
-        && testo(d.get('cap', ''), 120)
-        && testo(d.get('comune', ''), 120)
-        && testo(d.get('provincia', ''), 120)
-        && testo(d.get('telefono', ''), 120)
-        && testo(d.get('email', ''), 120)
-        && testo(d.get('genitore', ''), 120)
-        && testo(d.get('genitore_cf', ''), 120)
-        && testo(d.get('pagamento', ''), 120)
-        && d.get('c_foto', false) is bool
+      return testo(d.nome, 120) && testo(d.cognome, 120)
+        && testo(d.nascita_luogo, 120) && testo(d.nascita_prov, 30) && testo(d.nascita_data, 20)
+        && testo(d.cf, 16) && testo(d.comune, 120) && testo(d.provincia, 30) && testo(d.indirizzo, 120)
+        && testo(d.telefono, 30) && testo(d.email, 120)
         && d.get('c_newsletter', false) is bool
         && d.get('c_volontario', false) is bool;
     }
