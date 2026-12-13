@@ -683,7 +683,7 @@ const NOTIFY_URL = "https://proloco-notifiche.davide-lodi69.workers.dev/";
 const VAPID_KEY = "BPYLNk7LJoBDFeQRNNoVXqBBULoXztMNhzbbtqSmQMuxG07cTyOKERDK30COlNYdfEOAdCR91JtD3PTMANhsuZI";
 const ENTE = "Pro Loco Fabbrico";
 // versione dell'app: ad ogni pubblicazione va aggiornata insieme a version.json
-const APP_VERSION = "2026.12.03-2";
+const APP_VERSION = "2026.12.13-1";
 
 /* ===================================================================== */
 const CONFIGURATO = !!firebaseConfig.apiKey && !/INCOLLA/i.test(firebaseConfig.apiKey);
@@ -1398,6 +1398,8 @@ function Filtri({ bus, utenti, fBu, setFBu, fPers, setFPers, uid, fStato, setFSt
   if (mobile && !aperti) return (
     <div className="pl-filters pl-filters-m">
       <button className={"pl-chip pl-fbtn" + (attivi ? " on" : "")} onClick={() => setAperti(true)}><Icon name="search" size={13} />Filtri{attivi ? ` · ${attivi}` : ""}</button>
+      {fStato !== "aperte" && <button className="pl-chip on" style={{ background: "var(--warn, #a46a12)", borderColor: "var(--warn, #a46a12)" }} title="Togli il filtro di stato" onClick={() => setFStato("aperte")}>{{ tutte: "Tutte", da_approvare: "Da approvare", ritardo: "In ritardo", fatte: "Completate" }[fStato] || fStato}<Icon name="x" size={12} /></button>}
+      {cerca.trim() && <button className="pl-chip on" style={{ background: "var(--warn, #a46a12)", borderColor: "var(--warn, #a46a12)" }} title="Togli la ricerca" onClick={() => setCerca("")}>«{cerca.trim().slice(0, 14)}»<Icon name="x" size={12} /></button>}
       {chips}
       {persone}
       {priorita}
