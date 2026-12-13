@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "13 dic 2026 · Excel: doppio clic sul bordo di una colonna o di una riga per adattarla al contenuto";
+window.APP_VER = "13 dic 2026 · Excel: vedi chi altro ha aperto il foglio e su quale cella sta";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -491,6 +491,11 @@ body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
 .xl-pagina{position:fixed;inset:0;z-index:40;background:var(--paper);display:flex;flex-direction:column}
 .xl-barra{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;flex:0 0 auto}
 .xl-barra .spacer{flex:1}
+/* chi altro ha aperto il foglio adesso */
+.xl-presenti{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+.xl-presenti .tondi{display:inline-flex;padding-left:4px}
+.xl-presenti .tondo{width:22px;height:22px;border-radius:50%;color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center;margin-left:-5px;border:2px solid #fff;text-transform:uppercase}
+@media (max-width:700px){ .xl-presenti .chi{display:none} }
 .xl-titolo{font-family:var(--serif);font-size:18px;border:0;background:transparent;min-width:120px;flex:0 1 380px;padding:4px 6px;border-radius:4px;color:var(--ink)}
 .xl-titolo:focus{outline:none;background:var(--accent-soft)}
 .xl-area{flex:1 1 auto;position:relative;min-height:0}
@@ -7644,7 +7649,14 @@ function xlAdattaDaBordo(api, area, e, colonna){
   return true;
 }
 
-function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, salvato, indietro}){
+/* ═══ presenza nei fogli Excel: chi ha aperto il foglio e su quale cella sta ═══
+   Ognuno scrive in proloco/presenze/<documento>/<chiave> il foglio e la cella scelti (si cancella da solo
+   quando chiude o perde la connessione); gli altri lo vedono come riquadro colorato con il nome. */
+const XL_COLORI_PRESENZA = ['#e0457b', '#2f80ed', '#27ae60', '#f2994a', '#9b51e0', '#00a3a3', '#d35400', '#8e44ad'];
+const xlColoreDi = (id) => { let h = 0; String(id || '').split('').forEach(ch=>{ h = (h * 31 + ch.charCodeAt(0)) >>> 0; }); return XL_COLORI_PRESENZA[h % XL_COLORI_PRESENZA.length]; };
+const XL_PRESENZA_SCADE = 75000;      // senza segni di vita da più di così, non lo mostro più
+
+function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, salvato, indietro, io}){
   const [lib, setLib] = useState(()=> window.react && window.react.Workbook ? window.react : null);
   const [errore, setErrore] = useState('');
   const [rev, setRev] = useState(0);
@@ -7652,6 +7664,11 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
   const [giraVia, setGiraVia] = useState(false);
   const wbRef = useRef(null);
   const areaRef = useRef(null);
+  const [altri, setAltri] = useState([]);    // chi altro ha aperto questo foglio adesso
+  const ioRef = useRef(io); ioRef.current = io;
+  const mia = useRef(null);                  // la mia presenza: {ref, stato}
+  const mostrati = useRef([]);               // presenze disegnate nel foglio
+  const timerSel = useRef(null);
   const ultimo = useRef(doc.excel || '');     // l'ultima versione che ho salvato io (o caricato)
   const inAttesa = useRef(null);
   const timer = useRef(null);
@@ -7675,6 +7692,69 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
     area.addEventListener('dblclick', su, true);
     return ()=>area.removeEventListener('dblclick', su, true);
   },[]);
+
+  /* presenza: scrivo dove sono, leggo dove sono gli altri */
+  useEffect(()=>{
+    const me = ioRef.current;
+    if(!HAS_FB || !fbDb || !me || !me.uid) return;
+    const chiave = me.uid + '_' + Math.random().toString(36).slice(2, 8);
+    const base = fbDb.ref(ROOT + '/presenze/' + docId);
+    const mio = base.child(chiave);
+    let primo = null;
+    try{ const f = excelDaTesto(ultimo.current); primo = (f.find(x=>Number(x.status) === 1) || f[0] || {}).id || ''; }catch(e){}
+    const stato = {uid: me.uid, nome: me.nome || 'Qualcuno', foglio: primo || '', r: 0, c: 0};
+    const scrive = !!me.scrive;
+    mia.current = scrive ? {ref: mio, stato} : null;
+    const ts = () => firebase.database.ServerValue.TIMESTAMP;
+    const scrivi = () => { mio.set({...stato, ts: ts()}).catch(()=>{}); };
+    if(scrive){ mio.onDisconnect().remove().catch(()=>{}); scrivi(); }
+    const battito = scrive ? setInterval(scrivi, 30000) : null;
+    let scarto = 0, dati = {};
+    const ro = fbDb.ref('.info/serverTimeOffset');
+    const cbo = ro.on('value', sn=>{ scarto = sn.val() || 0; }, ()=>{});
+    const aggiorna = () => {
+      const ora = Date.now() + scarto;
+      setAltri(Object.keys(dati).filter(k=>k !== chiave && dati[k] && dati[k].uid && ora - (Number(dati[k].ts) || 0) < XL_PRESENZA_SCADE)
+        .map(k=>({...dati[k], chiave: k})));
+    };
+    const cb = base.on('value', sn=>{ dati = sn.val() || {}; aggiorna(); }, ()=>{});
+    const pulisci = setInterval(aggiorna, 20000);
+    return ()=>{
+      clearInterval(battito); clearInterval(pulisci); clearTimeout(timerSel.current);
+      base.off('value', cb); ro.off('value', cbo);
+      if(scrive){ mio.onDisconnect().cancel().catch(()=>{}); mio.remove().catch(()=>{}); }
+      mia.current = null; setAltri([]);
+    };
+  },[docId, io && io.uid, io && io.scrive]);
+  const segnaPosizione = (foglio, r, c) => {
+    const m = mia.current; if(!m) return;
+    if(foglio) m.stato.foglio = foglio;
+    if(r != null && c != null){ m.stato.r = r; m.stato.c = c; }
+    clearTimeout(timerSel.current);
+    timerSel.current = setTimeout(()=>{
+      m.ref.update({foglio: m.stato.foglio, r: m.stato.r, c: m.stato.c, ts: firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
+    }, 150);
+  };
+  const posRef = useRef(segnaPosizione); posRef.current = segnaPosizione;
+  const hooks = useMemo(()=>({
+    afterSelectionChange: (foglio, sel) => {
+      if(!sel) return;
+      const r = sel.row_focus != null ? sel.row_focus : (sel.row || [0])[0];
+      const c = sel.column_focus != null ? sel.column_focus : (sel.column || [0])[0];
+      posRef.current(foglio, r, c);
+    },
+    afterActivateSheet: (foglio) => posRef.current(foglio)
+  }),[]);
+  // disegno nel foglio le celle scelte dagli altri (anche dopo che il foglio si è ricaricato)
+  useEffect(()=>{
+    const api = wbRef.current; if(!api || !api.addPresences) return;
+    const nuove = altri.filter(a=>a.foglio).map(a=>({sheetId: a.foglio, username: a.nome || 'Qualcuno', userId: a.chiave,
+      color: xlColoreDi(a.uid), selection: {r: Math.max(0, Number(a.r) || 0), c: Math.max(0, Number(a.c) || 0)}}));
+    const via = mostrati.current.filter(k=>!nuove.some(n=>n.userId === k)).map(k=>({userId: k, username: ''}));
+    try{ if(via.length) api.removePresences(via); if(nuove.length) api.addPresences(nuove); }catch(e){}
+    mostrati.current = nuove.map(n=>n.userId);
+  },[altri, lib, rev]);
+  const presenti = useMemo(()=>{ const visti = {}; return altri.filter(a=>visti[a.uid] ? false : (visti[a.uid] = true)); },[altri]);
 
   const salva = () => {
     clearTimeout(timer.current);
@@ -7735,6 +7815,13 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
         <input className="xl-titolo" value={doc.titolo || ''} placeholder="Titolo del foglio" onChange={e=>onTitolo(e.target.value)}/>
         <span className="saved">{salvato}</span>
         <span className="spacer"></span>
+        {presenti.length > 0 && (
+          <span className="xl-presenti" title={'Hanno aperto questo foglio adesso: ' + presenti.map(a=>a.nome).join(', ') + '. Se scrivete nello stesso momento resta l\'ultimo salvataggio: meglio lavorare su fogli diversi.'}>
+            <span className="tondi">{presenti.slice(0, 4).map(a=>(
+              <span key={a.uid} className="tondo" style={{background: xlColoreDi(a.uid)}}>{(a.nome || '?').trim().charAt(0)}</span>))}</span>
+            <span className="chi">{presenti.length === 1 ? 'C\'è anche ' + presenti[0].nome : 'Ci sono anche ' + presenti.map(a=>a.nome).join(', ')}</span>
+          </span>
+        )}
         <button className="btn sm" onClick={copia} title="Copia le celle scelte, da incollare in un documento o in una mail">⧉ Copia</button>
         <button className="btn sm" onClick={inDocumento} title="Metti le celle scelte in fondo a un altro documento, come tabella">→ In un documento…</button>
         {onMenu}
@@ -7748,7 +7835,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
         ) : !Workbook ? (
           <div className="empty" style={{paddingTop:'14vh'}}>Apro il foglio di calcolo…</div>
         ) : (
-          <Workbook key={docId + ':' + rev} ref={wbRef} data={dati} onChange={onChange}
+          <Workbook key={docId + ':' + rev} ref={wbRef} data={dati} onChange={onChange} hooks={hooks}
             row={EXCEL_RIGHE} column={EXCEL_COL} addRows={50} lang="en" currency="€"
             showFormulaBar showSheetTabs/>
         )}
@@ -10478,6 +10565,7 @@ function App(){
 
     if(doc.tipo === 'excel') return (
       <ExcelFoglio doc={doc} salvato={salvato} onSalva={onExcel}
+        io={HAS_FB && user ? {uid: user.uid, nome: (profilo && profilo.nome) || (user.email || '').split('@')[0], scrive: puoScrivere} : null}
         onTitolo={t=>patchDoc({titolo:t})}
         indietro={provenienza && documenti[provenienza] ? '← ' + (documenti[provenienza].titolo || 'Indietro') : null}
         onChiudi={()=>{ if(!tornaIndietro()){ setSelDoc(null); setMobileView('nav'); } }}
