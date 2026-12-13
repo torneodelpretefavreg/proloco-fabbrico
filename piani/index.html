@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "7 dic 2026 · elenchi: nella tendina ▾ c’è «Nessun punto elenco» per toglierlo";
+window.APP_VER = "13 dic 2026 · Excel: doppio clic sul bordo di una colonna o di una riga per adattarla al contenuto";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -7499,6 +7499,151 @@ const excelDaTabella = (tabHtml) => {
   return JSON.stringify([sh]);
 };
 
+/* ═══ doppio clic sul bordo di una colonna o di una riga: si adatta al contenuto, come in Excel ═══
+   FortuneSheet non lo fa da sé: qui capisco quale bordo è stato cliccato, misuro il testo delle celle
+   (con il loro carattere, grassetto, corsivo, dimensione) e imposto larghezza o altezza.
+   Se sono scelte colonne (o righe) intere e il bordo è di una di loro, le adatto tutte. */
+const XL_CARATTERI = ['Arial', 'Times New Roman', 'Tahoma', 'Verdana'];   // come la tendina del foglio (Arial per primo)
+let xlTela = null;
+const xlFont = (st) => {
+  const fs = Math.ceil(Number(st && st.fs) || 10);
+  let ff = st && st.ff;
+  if(ff == null || ff === '') ff = XL_CARATTERI[0];
+  else if(/^\d+$/.test(String(ff))) ff = XL_CARATTERI[Number(ff)] || XL_CARATTERI[0];
+  ff = String(ff).replace(/["']/g, ''); if(ff.indexOf(' ') > -1) ff = '"' + ff + '"';
+  // stessa sequenza di caratteri di riserva che usa il foglio per disegnare, così la misura torna
+  return (st && Number(st.it) ? 'italic' : 'normal') + ' normal ' + (st && Number(st.bl) ? 'bold' : 'normal') + ' ' + fs + 'pt ' + ff +
+    ',"Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Heiti SC", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif';
+};
+const xlLargo = (testo, st) => {
+  if(!xlTela) xlTela = document.createElement('canvas').getContext('2d');
+  xlTela.font = xlFont(st);
+  return xlTela.measureText(testo).width;
+};
+const xlAltaRiga = (st) => Math.round((Number(st && st.fs) || 10) * 4 / 3 * 1.2);
+/* il testo che si vede nella cella, a righe; ogni riga è fatta di pezzi con il loro stile */
+const xlRigheCella = (cell) => {
+  if(!cell) return [];
+  if(cell.ct && cell.ct.t === 'inlineStr' && Array.isArray(cell.ct.s)){
+    const righe = [[]];
+    cell.ct.s.forEach(p=>{ String(p && p.v != null ? p.v : '').split(/\r?\n/).forEach((t, i)=>{
+      if(i) righe.push([]);
+      if(t) righe[righe.length - 1].push({t, st: {...cell, ...p}});
+    }); });
+    return righe.some(r=>r.length) ? righe : [];
+  }
+  const v = cell.m != null ? cell.m : cell.v;
+  if(v == null || v === '') return [];
+  return String(v).split(/\r?\n/).map(t=>t ? [{t, st: cell}] : []);
+};
+const xlLargoRiga = (riga) => riga.reduce((s, p)=>s + xlLargo(p.t, p.st), 0);
+/* quante righe occupa un testo a capo automatico in una colonna larga "larg" */
+const xlQuanteRighe = (riga, larg) => {
+  let n = 1, cur = 0;
+  riga.forEach(p=>p.t.split(/(\s+)/).forEach(pez=>{
+    if(!pez) return;
+    const w = xlLargo(pez, p.st);
+    if(/^\s+$/.test(pez)){ cur += w; return; }
+    if(cur > 0 && cur + w > larg){ n++; cur = 0; }
+    if(w > larg){ n += Math.ceil(w / larg) - 1; cur = w % larg; } else cur += w;
+  }));
+  return n;
+};
+/* indice del bordo più vicino alla posizione (in pixel dall'inizio del foglio), -1 se troppo lontano */
+const xlBordoVicino = (pos, misure, nascosti, zoom) => {
+  let acc = 0, meglio = -1, dist = Infinity;
+  for(let i = 0; i < misure.length; i++){
+    if(nascosti && nascosti[i] != null) continue;
+    acc += Math.round((misure[i] + 1) * zoom);
+    const d = Math.abs(acc - pos);
+    if(d < dist){ dist = d; meglio = i; }
+    if(acc > pos + 40) break;
+  }
+  return dist <= 10 ? meglio : -1;
+};
+const xlFineFino = (fino, misure, nascosti, zoom) => {
+  let acc = 0;
+  for(let i = 0; i <= fino && i < misure.length; i++) if(!(nascosti && nascosti[i] != null)) acc += Math.round((misure[i] + 1) * zoom);
+  return acc;
+};
+function xlAdattaDaBordo(api, area, e, colonna){
+  const sh = api.getSheet(); if(!sh) return false;
+  const cfg = sh.config || {};
+  const zoom = sh.zoomRatio || 1;
+  const dati = Array.isArray(sh.data) && sh.data.length ? sh.data : null;
+  let cella;
+  if(dati) cella = (r, c) => (dati[r] && dati[r][c]) || null;
+  else { const m = {}; (sh.celldata || []).forEach(x=>{ m[x.r + '_' + x.c] = x.v; }); cella = (r, c) => m[r + '_' + c] || null; }
+  const nR = dati ? dati.length : (sh.row || EXCEL_RIGHE);
+  const nC = dati ? ((dati[0] || []).length || sh.column || EXCEL_COL) : (sh.column || EXCEL_COL);
+  const tutte = (n) => Array.from({length: n}, (_, i)=>i);
+  const largCol = api.getColumnWidth(tutte(nC));
+  const altRig = api.getRowHeight(tutte(nR));
+  const misure = colonna ? tutte(nC).map(i=>largCol[i]) : tutte(nR).map(i=>altRig[i]);
+  const nascosti = colonna ? cfg.colhidden : cfg.rowhidden;
+  const nascosteAltre = colonna ? cfg.rowhidden : cfg.colhidden;
+
+  // dove ho cliccato, tenendo conto dello scorrimento e delle righe/colonne bloccate
+  const testa = area.querySelector(colonna ? '.fortune-col-header' : '.fortune-row-header'); if(!testa) return false;
+  const rect = testa.getBoundingClientRect();
+  const mouse = colonna ? e.clientX - rect.left : e.clientY - rect.top;
+  const scorso = colonna ? testa.scrollLeft : testa.scrollTop;
+  let limite = -1;
+  const fr = sh.frozen;
+  if(fr && fr.type && (colonna ? /column|both/i.test(fr.type) : /row|both/i.test(fr.type))){
+    const fuoco = /^range/i.test(fr.type) ? ((fr.range || {})[colonna ? 'column_focus' : 'row_focus'] || 0) : 0;
+    limite = xlFineFino(fuoco, misure, nascosti, zoom);
+  }
+  const pos = (limite >= 0 && mouse < limite) ? mouse : mouse + scorso;
+  const i = xlBordoVicino(pos, misure, nascosti, zoom);
+  if(i < 0) return false;
+
+  // colonne (o righe) intere scelte che comprendono quella del bordo: le adatto tutte
+  let quali = [i];
+  try{
+    const scelte = [];
+    (api.getSelection() || []).forEach(s=>{
+      const intera = colonna ? (s.row[0] === 0 && s.row[1] >= nR - 1) : (s.column[0] === 0 && s.column[1] >= nC - 1);
+      const [a, b] = colonna ? s.column : s.row;
+      if(intera) for(let k = a; k <= b; k++) scelte.push(k);
+    });
+    if(scelte.includes(i)) quali = Array.from(new Set(scelte)).filter(k=>!(nascosti && nascosti[k] != null));
+  }catch(err){}
+
+  const nuove = {};
+  quali.forEach(k=>{
+    if(colonna){
+      let max = 0;
+      for(let r = 0; r < nR; r++){
+        if(nascosteAltre && nascosteAltre[r] != null) continue;
+        const v = cella(r, k); if(!v) continue;
+        if(v.mc && (v.mc.r !== r || v.mc.c !== k || (v.mc.cs || 1) > 1)) continue;   // celle unite su più colonne: come Excel, le salto
+        xlRigheCella(v).forEach(riga=>{ max = Math.max(max, xlLargoRiga(riga)); });
+      }
+      nuove[k] = max ? Math.min(Math.ceil(max + 14), 1000) : (sh.defaultColWidth || 73);
+    } else {
+      let max = 0;
+      for(let c = 0; c < nC; c++){
+        if(nascosteAltre && nascosteAltre[c] != null) continue;
+        const v = cella(k, c); if(!v) continue;
+        if(v.mc && (v.mc.r !== k || v.mc.c !== c || (v.mc.rs || 1) > 1)) continue;    // celle unite su più righe: le salto
+        const righe = xlRigheCella(v); if(!righe.length) continue;
+        const acapo = String(v.tb) === '2';
+        const larg = Math.max((largCol[c] || 73) - 6, 10);
+        let h = 0;
+        righe.forEach(riga=>{
+          const lh = Math.max(xlAltaRiga(v), ...riga.map(p=>xlAltaRiga(p.st)));
+          h += lh * (acapo && riga.length ? xlQuanteRighe(riga, larg) : 1);
+        });
+        max = Math.max(max, h);
+      }
+      nuove[k] = max ? Math.min(Math.ceil(max + 6), 540) : (sh.defaultRowHeight || 19);
+    }
+  });
+  if(colonna) api.setColumnWidth(nuove); else api.setRowHeight(nuove);
+  return true;
+}
+
 function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, salvato, indietro}){
   const [lib, setLib] = useState(()=> window.react && window.react.Workbook ? window.react : null);
   const [errore, setErrore] = useState('');
@@ -7506,6 +7651,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
   const [avviso, setAvviso] = useState('');
   const [giraVia, setGiraVia] = useState(false);
   const wbRef = useRef(null);
+  const areaRef = useRef(null);
   const ultimo = useRef(doc.excel || '');     // l'ultima versione che ho salvato io (o caricato)
   const inAttesa = useRef(null);
   const timer = useRef(null);
@@ -7514,6 +7660,21 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
 
   const carica = () => { setErrore(''); caricaFortune().then(l=>setLib(l)).catch(()=>setErrore('Non riesco a scaricare il foglio di calcolo: controlla la connessione e riprova.')); };
   useEffect(()=>{ if(!lib) carica(); },[]);
+  // doppio clic sul bordo di una colonna o di una riga (nelle intestazioni): la adatto al contenuto
+  useEffect(()=>{
+    const area = areaRef.current; if(!area) return;
+    const su = (e) => {
+      const t = e.target && e.target.closest ? e.target : null; if(!t) return;
+      const col = !!t.closest('.fortune-cols-change-size');
+      const riga = !col && !!t.closest('.fortune-rows-change-size');
+      if(!col && !riga) return;
+      const api = wbRef.current; if(!api) return;
+      try{ if(xlAdattaDaBordo(api, area, e, col)){ e.preventDefault(); e.stopPropagation(); } }
+      catch(err){ console.warn('adatta al contenuto', err); }
+    };
+    area.addEventListener('dblclick', su, true);
+    return ()=>area.removeEventListener('dblclick', su, true);
+  },[]);
 
   const salva = () => {
     clearTimeout(timer.current);
@@ -7580,7 +7741,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
       </div>
       {avviso && <div className="xl-avviso">{avviso}</div>}
       {!giraVia && <div className="xl-gira">Per lavorare meglio gira il telefono in orizzontale <button onClick={()=>setGiraVia(true)}>✕</button></div>}
-      <div className="xl-area">
+      <div className="xl-area" ref={areaRef}>
         {errore ? (
           <div className="empty" style={{paddingTop:'14vh'}}><strong>Foglio non disponibile</strong>{errore}
             <div style={{marginTop:12}}><button className="btn" onClick={carica}>Riprova</button></div></div>
