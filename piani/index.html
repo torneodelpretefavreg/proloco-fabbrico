@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "13 dic 2026 · Excel: vedi chi altro ha aperto il foglio e su quale cella sta";
+window.APP_VER = "15 dic 2026 · Lezione: ascolto, trascrizione, registrazione audio e appunti di Claude";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -109,8 +109,11 @@ body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
 .nav-item.figlia .name{color:var(--ink-soft)}
 .nav-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav-item .n{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.nav-item .edit{opacity:0;font-size:12px;color:var(--muted);padding:0 2px}
-.nav-item:hover .edit{opacity:1}
+.nav-item .edit{font-size:12px;color:var(--muted);padding:0 2px}
+/* le icone che compaiono passandoci sopra solo dove c'è un mouse: sul telefono il primo tocco
+   farebbe solo "passare sopra" e servirebbe un secondo tocco per aprire */
+@media(hover:hover){.nav-item .edit{opacity:0}.nav-item:hover .edit{opacity:1}}
+@media(hover:none){.nav-item .edit{opacity:.5}}
 .nav-add{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:1px dashed var(--line);
   background:transparent;border-radius:var(--radius);color:var(--muted);margin-top:4px}
 .nav-add:hover{border-color:var(--accent);color:var(--accent)}
@@ -149,8 +152,9 @@ body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
 .riga-cart .ic{font-size:13px;flex:none;color:var(--muted)}
 .riga-cart .t{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .riga-cart .q{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.riga-cart .ed{opacity:0;color:var(--muted);font-size:12px;padding:0 3px}
-.riga-cart:hover .ed{opacity:1}
+.riga-cart .ed{color:var(--muted);font-size:12px;padding:0 3px}
+@media(hover:hover){.riga-cart .ed{opacity:0}.riga-cart:hover .ed{opacity:1}}
+@media(hover:none){.riga-cart .ed{opacity:.5}}
 .riga-cart.drop{background:var(--accent-soft)!important;box-shadow:inset 0 0 0 1px var(--accent)}
 .fuori-linea{position:fixed;left:12px;bottom:12px;z-index:80;max-width:min(560px,calc(100vw - 24px));background:#5a3d16;color:#fff;
   font-size:12.5px;padding:8px 12px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);line-height:1.35}
@@ -934,6 +938,94 @@ body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
   .banner-sola{padding:7px 12px}
 }
 
+/* ── lezione: ascolto di un corso, trascrizione e appunti di Claude ── */
+.lez-rec{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f4f6f9;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.lez-rec .spacer{flex:1}
+.lez-btn{width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none}
+.lez-btn svg{width:22px;height:22px}
+.lez-btn.on{background:var(--red);animation:lezpulse 1.6s infinite}
+.lez-btn:disabled{opacity:.4;cursor:default}
+@keyframes lezpulse{0%{box-shadow:0 0 0 0 rgba(163,60,52,.4)}70%{box-shadow:0 0 0 14px rgba(163,60,52,0)}100%{box-shadow:0 0 0 0 rgba(163,60,52,0)}}
+.lez-tempo{font-family:var(--serif);font-size:28px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.lez-sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+.lez-auto{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.lez-auto select{border:1px solid var(--line);border-radius:var(--radius);padding:3px 6px;background:var(--paper)}
+.lez-msg{margin-top:8px;font-size:13px;color:var(--red);background:#f7e9e8;border:1px solid #e8cfcd;border-radius:8px;padding:7px 10px}
+.lez-tx{margin-top:10px;border:1px solid var(--line);border-radius:10px;max-height:340px;min-height:110px;overflow:auto;padding:6px;background:var(--paper)}
+.lez-seg{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:6px;padding:5px 6px;border-radius:6px;align-items:start}
+.lez-seg .t{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:2px}
+.lez-seg .s{border:0;background:none;color:#c3cad6;font-size:15px;padding:0;line-height:1.2}
+.lez-seg .s:hover{color:var(--amber)}
+.lez-seg.star{background:var(--amber-soft)}
+.lez-seg.star .s{color:var(--amber)}
+.lez-seg.mia{background:var(--accent-soft)}
+.lez-seg.mia b{color:var(--accent);font-weight:600}
+.lez-seg .x{cursor:text;white-space:pre-wrap;overflow-wrap:anywhere}
+.lez-seg .az{display:flex;gap:2px;align-items:flex-start}
+.lez-seg .d{border:0;background:none;color:#c3cad6;font-size:13px;padding:0 2px;line-height:1.4}
+.lez-seg .d:hover{color:var(--red)}
+@media(hover:hover){.lez-seg .d{opacity:0}.lez-seg:hover .d{opacity:1}}
+.lez-tx.sel .lez-seg{cursor:pointer;user-select:none}
+.lez-tx.sel .lez-seg .x{cursor:pointer}
+.lez-seg .ck{font-size:16px;color:var(--muted);line-height:1.2}
+.lez-seg.selez{background:#e3ecf6;outline:1px solid #b9cde4}
+.lez-seg.selez .ck{color:#2b5d80}
+.lez-mod{width:100%;min-height:64px;border:1px solid var(--accent);border-radius:6px;padding:5px 7px;font:inherit;resize:vertical;background:#fff}
+.lez-strum{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.lez-strum .spacer{flex:1}
+.lez-info{font-size:12px;color:var(--muted)}
+.lez-strum .btn.danger{color:var(--red)}
+.lez-seg .tb{border:0;background:none;padding:2px 0 0;text-align:left;color:var(--accent);font-size:11.5px;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+.lez-audio{margin-top:16px}
+.lez-parte{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--paper)}
+.lez-parte.live{border-color:#e8cfcd}
+.lez-parte-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lez-play{width:34px;height:34px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:12px;flex:none;display:grid;place-items:center}
+.lez-play:disabled{opacity:.4}
+.lez-parte-n{flex:1;min-width:150px;font-size:13px}
+.lez-parte-n span{color:var(--muted);font-size:12px;margin-left:4px}
+.lez-parte-n .rec{color:var(--red)}
+.lez-parte-t{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lez-barra{width:100%;margin:6px 0 0;accent-color:var(--accent)}
+.lez-taglio{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;display:grid;gap:8px}
+.lez-taglio-r{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px}
+.lez-taglio-r input{width:100%;accent-color:var(--accent)}
+@media(max-width:560px){.lez-taglio-r{grid-template-columns:1fr auto}.lez-taglio-r input{grid-column:1/-1;grid-row:2}}
+.lez-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #e8cfcd;background:#fbf3f2;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+.lez-live .rec{color:var(--red);font-weight:600}
+.lez-live .spacer{flex:1}
+.lez-live .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.lez-imp{display:none}
+.lez-azzera{font-family:var(--sans,inherit);font-size:12.5px;margin-left:10px;vertical-align:middle;font-weight:400}
+.lez-sep{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 6px 2px;border-top:1px solid var(--line-soft,#eef1ee)}
+.lez-sep:first-child{border-top:0;padding-top:2px}
+.lez-sep-t{border:0;background:none;padding:2px 0;font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;cursor:pointer}
+.lez-sep-t:hover{color:var(--ink,#1c2633)}
+.lez-sep-i{font-size:11.5px;color:var(--muted)}
+.lez-sep.chiuso{padding-bottom:6px}
+.lez-gruppo{display:flex;align-items:center;gap:8px;margin:10px 0 6px}
+.lez-gruppo .lez-sep-t{font-size:11.5px}
+.lez-amsg{font-size:12.5px;color:var(--muted);margin:4px 0 8px}
+.lez-annulla{margin-top:6px;font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.lez-parz{color:var(--muted);font-style:italic;padding:4px 6px 4px 58px}
+.lez-vuoto{color:var(--muted);padding:14px 10px;font-size:13.5px}
+.lez-riga{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.lez-nota{flex:1 1 200px;min-width:0;border:1px solid var(--line);border-radius:var(--radius);padding:6px 10px;min-height:32px}
+.lez-incolla{margin-top:8px;font-size:13px}
+.lez-incolla summary{cursor:pointer;color:var(--accent)}
+.lez-incolla textarea{width:100%;min-height:90px;margin:6px 0;border:1px solid var(--line);border-radius:var(--radius);padding:8px}
+.lez-azioni{display:flex;gap:8px;flex-wrap:wrap}
+.lez-stato{font-size:13px;color:var(--muted);margin-top:8px}
+.lez-stato.busy::after{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:8px;animation:lezblink 1s infinite}
+@keyframes lezblink{50%{opacity:.2}}
+.lez-note{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:0 16px 12px;background:#fafbfd}
+.lez-note summary{cursor:pointer;padding:9px 0;color:var(--muted);font-size:12.5px}
+.lez-note h4{font-family:var(--serif);font-size:17px;margin:14px 0 4px}
+.lez-note h5{font-size:13.5px;margin:10px 0 2px;color:var(--accent)}
+.lez-note ul{margin:2px 0;padding-left:18px}
+.lez-note p{margin:4px 0}
+.lez-impost{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fafbfd;font-size:13px}
+.tag.lez{background:#e7eef8;border-color:#cddbee;color:#2b5d80}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* schermata di accesso: fondo blu, scheda bianca */
@@ -1208,7 +1300,7 @@ const emptyDoc = (sezioneId, tipo, tpl, dataRif) => {
   const d = {
     id: uid(), sezioneId, tipo,
     titolo:'',
-    data: tipo==='riunione' ? today() : '',
+    data: (tipo==='riunione' || tipo==='lezione') ? today() : '',
     ora:'', luogo:'', partecipanti:'', obiettivo:'',
     agenda: (tipo==='riunione' && tpl && TEMPLATES[tpl] ? TEMPLATES[tpl].agenda : []).map(t=>({id:uid(),titolo:t,note:''})),
     decisioni: [],
@@ -1219,6 +1311,7 @@ const emptyDoc = (sezioneId, tipo, tpl, dataRif) => {
   };
   if(tipo==='disegno') d.disegno = {tratti:[], h:1414, sfondo:'bianco'};
   if(tipo==='excel') d.excel = '';
+  if(tipo==='lezione') d.lezione = {segs:[], elapsed:0, notedUpTo:0, notes:null};
   if(tipo==='piano'){
     const m = MODELLI_PIANO[tpl] || MODELLI_PIANO.vuoto;
     d.data = dataRif || '';
@@ -2115,7 +2208,7 @@ function normalizzaNumero(txt){
 }
 /* ═══ collegamenti tra documenti ═══
    <a data-doc="id" class="link-doc"> dentro il testo: il titolo si aggiorna da solo quando apri il documento */
-const ICONA_TIPO = {excel:'📊', riunione:'👥', disegno:'✏️', nota:'📄', piano:'🗓️', foglio:'🔢'};
+const ICONA_TIPO = {excel:'📊', riunione:'👥', disegno:'✏️', nota:'📄', piano:'🗓️', foglio:'🔢', lezione:'🎧'};
 const htmlLinkDoc = (d, testo) => {
   const e = x => String(x || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const proprio = testo && testo.trim() ? ' data-testo="1"' : '';
@@ -2523,6 +2616,22 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     emit(true);
     return true;
   };
+  /* su iPhone/iPad la tastiera a volte non manda il tasto Invio come "keydown" (testo predittivo):
+     arriva solo come "beforeinput". Lo intercetto lì, così Invio sui titoli dei gruppi fa la stessa cosa che sul computer. */
+  const invioDaTastieraTouch = useRef(null);
+  invioDaTastieraTouch.current = (e) => {
+    if(e.inputType !== 'insertParagraph') return;
+    const finto = {key: 'Enter', shiftKey: false, ctrlKey: false, metaKey: false, preventDefault: () => e.preventDefault()};
+    if(proteggiChiusi(finto)) return;
+    if(invioSulTitolo(finto)) return;
+    esciDalGruppo(finto);
+  };
+  useEffect(() => {
+    const el = ref.current; if(!el) return;
+    const bi = e => { try{ invioDaTastieraTouch.current && invioDaTastieraTouch.current(e); }catch(err){} };
+    el.addEventListener('beforeinput', bi);
+    return () => el.removeEventListener('beforeinput', bi);
+  }, []);
   const esciDalGruppo = (e) => {
     if(e.key !== 'Enter' || e.shiftKey) return false;
     const sel = window.getSelection();
@@ -2859,7 +2968,9 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     sistemaAnnidamento(radice);
     // le voci da togliere: quella del cursore, o tutte quelle toccate dalla selezione (anche nei sottoelenchi)
     const proprie = (li) => Array.from(li.childNodes).filter(n=>!(n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName)));
-    let voci = r.collapsed ? [li0] : Array.from(radice.querySelectorAll('li')).filter(li=>proprie(li).some(n=>r.intersectsNode(n)));
+    // con una selezione prendo le voci di tutti gli elenchi toccati, non solo di quello dove inizia
+    if(!r.collapsed) sistemaAnnidamento(ref.current);
+    let voci = r.collapsed ? [li0] : Array.from(ref.current.querySelectorAll('li')).filter(li=>proprie(li).some(n=>r.intersectsNode(n)));
     if(!voci.length) voci = [li0];
     const fatti = [];
     voci.forEach(li=>{
@@ -2886,6 +2997,32 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       fatti.push(p);
     });
     if(!fatti.length) return false;
+    /* una voce di un sottoelenco diventava un paragrafo DENTRO la voce di sopra (con il pallino di quella):
+       la porto fuori fino al livello del testo normale, spezzando gli elenchi attorno, l'ordine resta quello */
+    const solleva = (p) => {
+      for(let giri = 0; giri < 20 && p.parentElement && p.parentElement.tagName === 'LI' && ref.current.contains(p.parentElement); giri++){
+        const li = p.parentElement, lista = li.parentElement;
+        const resto = []; for(let x = p.nextSibling; x; x = x.nextSibling) resto.push(x);
+        let nli = null;
+        if(resto.some(x=>x.nodeType === 1 || x.textContent.trim())){
+          nli = li.cloneNode(false); resto.forEach(x=>nli.appendChild(x));
+          const testoProprio = Array.from(nli.childNodes).some(x=>!(x.nodeType === 1 && /^(UL|OL)$/.test(x.tagName)) && x.textContent.trim());
+          if(!testoProprio) nli.style.listStyleType = 'none';
+        }
+        const dopo = []; for(let x = li.nextSibling; x; x = x.nextSibling) dopo.push(x);
+        let nl = null;
+        if(nli || dopo.some(x=>x.nodeType === 1)){
+          nl = lista.cloneNode(false);
+          if(nli) nl.appendChild(nli);
+          dopo.forEach(x=>nl.appendChild(x));
+        }
+        lista.parentNode.insertBefore(p, lista.nextSibling);
+        if(nl) lista.parentNode.insertBefore(nl, p.nextSibling);
+        if(!li.textContent.replace(/\u200b/g,'').trim() && !li.querySelector('img,table')) li.remove();
+        if(!lista.querySelector('li')) lista.remove();
+      }
+    };
+    fatti.forEach(solleva);
     try{
       const nr = document.createRange();
       if(r.collapsed){ nr.selectNodeContents(fatti[0]); nr.collapse(false); }
@@ -3587,6 +3724,16 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     if(!lista){ alert('Metti prima il cursore in un elenco.'); setPal(null); return; }
     if(v) lista.style.listStyleType = v; else lista.style.removeProperty('list-style-type');
     emit(true); setPal(null);
+  };
+
+  /* "Nessun punto elenco": le righe selezionate (o quella del cursore) tornano paragrafi normali,
+     qualunque sia l'elenco (puntato, numerato, con le caselle, annidato o incollato da Word) */
+  const nessunElenco = () => {
+    ref.current.focus({preventScroll:true});
+    if(!liDelCursore()) ripristinaRange();
+    if(togliElenco()){ emit(true); setPal(null); return; }
+    alert('Metti prima il cursore (o seleziona le righe) in un elenco puntato o numerato.');
+    setPal(null);
   };
 
   /* ═══ interlinea ═══
@@ -6029,11 +6176,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
               <button className="split-caret" onClick={()=>setPal(pal==='segno'?null:'segno')} title="Scegli il simbolo">▾</button>
               {pal==='segno' && (
                 <div className="pal" onMouseDown={e=>e.preventDefault()}>
-                  <button className="pal-riga" onClick={()=>{
-                    if(!liDelCursore()){ alert('Metti prima il cursore (o seleziona le righe) in un elenco.'); setPal(null); return; }
-                    if(togliElenco()) emit(true);
-                    setPal(null);
-                  }}>
+                  <button className="pal-riga" onClick={nessunElenco} title="Toglie l'elenco dalle righe selezionate (o da quella del cursore): tornano testo normale">
                     <span className="glifo">∅</span> Nessun punto elenco
                   </button>
                   <div className="pal-tit">Elenco puntato</div>
@@ -6728,7 +6871,7 @@ function NewDocModal({onCreate, onClose}){
     onCreate(tipo, modelli ? tpl : null, titolo.trim(), dataRif);
   };
   const esempio = {excel:'Es. Conti della sagra',  piano:'Es. Sagra d\'autunno — piano di comunicazione', foglio:'Es. Bilancio festa patronale', riunione:'Es. Direttivo di novembre',
-    disegno:'Es. Piantina degli stand', nota:'Es. Idee per il mercatino di Natale'};
+    disegno:'Es. Piantina degli stand', nota:'Es. Idee per il mercatino di Natale', lezione:'Es. Learnn — Controllo di gestione, lezione 3'};
   return (
     <div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget) onClose();}}>
       <div className="modal">
@@ -6747,6 +6890,7 @@ function NewDocModal({onCreate, onClose}){
             <option value="riunione">Riunione — ordine del giorno, decisioni, attività</option>
             <option value="nota">Appunto — testo libero</option>
             <option value="disegno">Disegno — schizzi a mano libera (mouse, dito, penna)</option>
+            <option value="lezione">Lezione — ascolta un corso, lo trascrive e ne fa gli appunti</option>
           </select>
         </div>
         {modelli && (
@@ -9681,6 +9825,1143 @@ function Login(){
   );
 }
 
+/* ═══════════ LEZIONE: ascolta un corso (Learnn…), lo trascrive e ne ricava gli appunti ═══════════
+   Trascrizione: riconoscimento vocale del browser (Chrome, Edge, Safari), dal microfono, in italiano.
+   Appunti: Claude, con la chiave API salvata SOLO su questo dispositivo (mai su Firebase).
+   Senza chiave: "Copia per Claude" copia richiesta + trascrizione da incollare in una chat con Claude. */
+const SR_CLASSE = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const LEZ_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/* ── audio della lezione: copia sul dispositivo (IndexedDB del browser) e, con Firebase, anche online
+   (parti in proloco/audioParti/<doc>, file a pezzi in proloco/audioFile + audioDati): gli altri dispositivi
+   scaricano un file solo quando serve (▶ o ⬇).
+   Ogni avvio→pausa è una "parte"; tagli e divisioni non cancellano nulla: cambiano solo inizio e fine della parte. ── */
+const AUDIO_OK = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.indexedDB);
+const AUDIO_MIME = (() => {
+  if(!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  for(const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']){ try{ if(MediaRecorder.isTypeSupported(m)) return m; }catch(e){} }
+  return '';
+})();
+let audioDbP = null;
+const audioDb = () => audioDbP || (audioDbP = new Promise((ok, ko) => {
+  const r = indexedDB.open('proloco-audio', 1);
+  r.onupgradeneeded = () => {
+    const d = r.result;
+    d.createObjectStore('blobs', {keyPath:'id'});
+    const c = d.createObjectStore('clips', {keyPath:'id'});
+    c.createIndex('doc', 'docId'); c.createIndex('blob', 'blobId');
+  };
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => { audioDbP = null; ko(r.error); };
+}));
+const audioTx = async (stores, mode, fn) => {
+  const d = await audioDb();
+  return new Promise((ok, ko) => {
+    const tx = d.transaction(stores, mode), out = {};
+    fn(tx, out);
+    tx.oncomplete = () => ok(out.v); tx.onerror = () => ko(tx.error); tx.onabort = () => ko(tx.error || new Error('abort'));
+  });
+};
+const audioLeggi = docId => audioTx(['clips'], 'readonly', (tx, o) => { tx.objectStore('clips').index('doc').getAll(docId).onsuccess = e => { o.v = e.target.result; }; })
+  .then(a => (a || []).sort(ordinaClips));
+/* le parti si ordinano per registrazione (sess, in ordine di creazione) e poi per tempo */
+const sessChiave = s => !s || s === 'base' ? '0' : s;
+const ordinaClips = (x, y) => { const a = sessChiave(x.sess), b = sessChiave(y.sess); return a < b ? -1 : a > b ? 1 : (x.t0 + x.da) - (y.t0 + y.da); };
+const audioBlob = id => audioTx(['blobs'], 'readonly', (tx, o) => { tx.objectStore('blobs').get(id).onsuccess = e => { o.v = e.target.result && e.target.result.blob; }; });
+const audioScrivi = (blob, clips) => audioTx(['blobs', 'clips'], 'readwrite', tx => {
+  if(blob) tx.objectStore('blobs').put(blob);
+  (clips || []).forEach(c => tx.objectStore('clips').put(c));
+});
+const audioTogli = (ids, blobIds) => audioTx(['blobs', 'clips'], 'readwrite', tx => {
+  const cs = tx.objectStore('clips'), bs = tx.objectStore('blobs');
+  ids.forEach(id => cs.delete(id));
+  /* il file audio si cancella solo quando nessun'altra parte lo usa più */
+  (blobIds || []).forEach(b => { cs.index('blob').getAllKeys(b).onsuccess = e => { if(!e.target.result.length) bs.delete(b); }; });
+});
+/* un pezzo di registrazione → WAV mono 16 kHz (per scaricare una parte tagliata) */
+async function audioWav(blob, da, a){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ac = new AC();
+  const ab = await blob.arrayBuffer();
+  const buf = await new Promise((ok, ko) => { const p = ac.decodeAudioData(ab, ok, ko); if(p && p.then) p.then(ok, ko); });
+  try{ ac.close(); }catch(e){}
+  const sr = 16000, src = buf.sampleRate;
+  const from = Math.max(0, Math.floor(da * src)), to = Math.min(buf.length, Math.floor(a * src));
+  const n = Math.max(0, Math.floor((to - from) * sr / src));
+  const ch = []; for(let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
+  const dv = new DataView(new ArrayBuffer(44 + n * 2));
+  const W = (o, t) => { for(let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+  W(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); W(8, 'WAVE'); W(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); W(36, 'data'); dv.setUint32(40, n * 2, true);
+  for(let i = 0; i < n; i++){
+    const k0 = from + Math.floor(i * src / sr), k1 = Math.max(k0 + 1, from + Math.floor((i + 1) * src / sr));
+    let v = 0, m = 0;
+    for(const c of ch) for(let k = k0; k < k1 && k < to; k++){ v += c[k]; m++; }
+    v = m ? Math.max(-1, Math.min(1, v / m)) : 0;
+    dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  return new Blob([dv], {type:'audio/wav'});
+}
+const scaricaBlob = (blob, nome) => {
+  const u = URL.createObjectURL(blob), el = document.createElement('a');
+  el.href = u; el.download = nome; document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+};
+/* durata di un file audio (anche dei .webm che non la dichiarano) */
+const durataAudio = blob => new Promise(r => {
+  const a = new Audio(), u = URL.createObjectURL(blob); let fatto = false;
+  const fine = d => { if(fatto) return; fatto = true; URL.revokeObjectURL(u); r(d > 0 && isFinite(d) ? d : 0); };
+  a.preload = 'metadata';
+  a.onloadedmetadata = () => {
+    if(isFinite(a.duration) && a.duration > 0) fine(a.duration);
+    else { a.ontimeupdate = () => { if(isFinite(a.duration)){ a.ontimeupdate = null; fine(a.duration); } }; try{ a.currentTime = 1e7; }catch(e){ fine(0); } }
+  };
+  a.onerror = () => fine(0);
+  setTimeout(() => fine(a.duration), 15000);
+  a.src = u;
+});
+const AUDIO_PEZZO = 700000;   // byte per pezzo su Firebase (≈ 930 KB in base64)
+const blobB64 = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => ko(r.error); r.readAsDataURL(b); });
+const b64Bytes = t => { const bin = atob(t), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+const conTempo = (pr, ms) => Promise.race([pr, new Promise((_, ko) => setTimeout(() => ko(new Error('connessione lenta')), ms))]);
+const audioPulisci = c => { const x = JSON.parse(JSON.stringify(c)); delete x.caricato; return x; };
+const audioCaricaFB = async (blobId, blob, mime) => {
+  const n = Math.max(1, Math.ceil(blob.size / AUDIO_PEZZO));
+  for(let i = 0; i < n; i++) await conTempo(fbDb.ref(ROOT + '/audioDati/' + blobId + '/' + i).set(await blobB64(blob.slice(i * AUDIO_PEZZO, (i + 1) * AUDIO_PEZZO))), 120000);
+  await fbDb.ref(ROOT + '/audioFile/' + blobId).set({mime: mime || blob.type || '', size: blob.size, n, ts: Date.now()});   // per ultimo: file completo
+};
+const audioScaricaFB = async blobId => {
+  const m = (await conTempo(fbDb.ref(ROOT + '/audioFile/' + blobId).once('value'), 30000)).val();
+  if(!m) return null;
+  const parti = [];
+  for(let i = 0; i < m.n; i++){
+    const t = (await conTempo(fbDb.ref(ROOT + '/audioDati/' + blobId + '/' + i).once('value'), 120000)).val();
+    if(t == null) return null;
+    parti.push(b64Bytes(t));
+  }
+  return new Blob(parti, {type: m.mime || ''});
+};
+const audioTogliFB = blobId => { fbDb.ref(ROOT + '/audioDati/' + blobId).remove().catch(() => {}); fbDb.ref(ROOT + '/audioFile/' + blobId).remove().catch(() => {}); };
+const fmtMB = b => (b / 1048576).toLocaleString('it-IT', {maximumFractionDigits: 1}) + ' MB';
+const LEZ_LINGUE = [['it-IT','Italiano'],['en-US','English (US)'],['en-GB','English (UK)'],['de-DE','Deutsch'],['fr-FR','Français'],['es-ES','Español'],['pt-PT','Português']];
+const LEZ_VUOTA = () => ({segs:[], elapsed:0, notedUpTo:0, notes:null});
+const CLAUDE_KEY = 'proloco:claudeKey';
+const CLAUDE_MODEL = 'proloco:claudeModel';
+const CLAUDE_MODEL_DEF = 'claude-sonnet-5-5';
+const leggiLS = (k, def) => { try{ const v = localStorage.getItem(k); return v === null ? def : v; }catch(e){ return def; } };
+const scriviLS = (k, v) => { try{ if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){} };
+const fmtTempo = s => {
+  s = Math.max(0, Math.round(s || 0));
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = String(s%60).padStart(2,'0');
+  return h ? h + ':' + String(m).padStart(2,'0') + ':' + x : m + ':' + x;
+};
+const lezParole = a => a.reduce((n, g) => n + String(g.text||'').trim().split(/\s+/).filter(Boolean).length, 0);
+const lezRiga = g => '[' + fmtTempo(g.t) + '] ' + (g.mine ? '[MIA NOTA] ' : '') + (g.star ? '[IMPORTANTE] ' : '') + g.text;
+const LEZ_FORMA = '{"sintesi":"","concetti":[{"titolo":"","punti":[""]}],"definizioni":[{"termine":"","def":""}],"esempi":[""],"azioni":[""],"domande":[{"d":"","r":""}]}';
+
+function lezIntro(ctx){
+  return 'Sei un assistente che prende appunti di studio in italiano da una lezione di un corso online (es. piattaforma Learnn). Se la lezione è in un\'altra lingua, scrivi comunque gli appunti in italiano (lascia i termini tecnici in originale).\n' +
+    'Lezione: ' + (ctx.titolo || 'non indicata') + (ctx.obiettivo ? '. In sintesi: ' + ctx.obiettivo : '') + '.\n' +
+    'La trascrizione è automatica (un microfono che ascolta l\'audio): può avere parole sbagliate, frasi spezzate e ripetizioni. ' +
+    'Correggi dal contesto, ma non inventare nulla che non sia stato detto.\n' +
+    'Le righe [MIA NOTA] sono note scritte dallo studente: integrale. Le righe [IMPORTANTE] sono punti segnati dallo studente: devono comparire chiaramente.\n\n';
+}
+function lezPrompt(ctx, segs, notes, finale){
+  const T = segs.map(lezRiga).join('\n');
+  const regole = '\n\nStile: conciso, frasi brevi, termini tecnici esatti; conserva numeri, formule, nomi di strumenti ed esempi concreti.\n' +
+    'Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo e senza ```, con questa forma:\n' + LEZ_FORMA +
+    '\n- sintesi: 2-4 frasi su cosa tratta la lezione\n- concetti: gli argomenti principali nell\'ordine in cui sono spiegati, ciascuno con 2-6 punti\n' +
+    '- definizioni: i termini tecnici con una spiegazione chiara\n- esempi: casi ed esempi concreti citati\n' +
+    '- azioni: consigli pratici o cose da applicare\n- domande: 3-6 domande di ripasso con risposta breve\nUsa liste vuote dove non c\'è nulla.';
+  if(finale) return lezIntro(ctx) + 'Scrivi da zero appunti completi e ben organizzati a partire da TUTTA la trascrizione della lezione.\n\nTRASCRIZIONE COMPLETA:\n' + T + regole;
+  return lezIntro(ctx) + 'APPUNTI ATTUALI (JSON):\n' + JSON.stringify(notes || {}) + '\n\nNUOVA PARTE DELLA TRASCRIZIONE:\n' + T +
+    '\n\nAggiorna gli appunti integrando la nuova parte: aggiungi i nuovi concetti, unisci quelli simili, mantieni tutto quello che c\'era già.' + regole;
+}
+/* versione da incollare a mano in una chat con Claude: chiede appunti in testo, non in JSON */
+function lezPromptManuale(ctx, segs){
+  return lezIntro(ctx) + 'Scrivi appunti di studio completi e ben organizzati con queste parti: Sintesi (2-4 frasi), Concetti chiave (per argomento, con punti), ' +
+    'Definizioni, Esempi, Da applicare, Domande di ripasso con risposta. Stile conciso, termini tecnici esatti.\n\nTRASCRIZIONE:\n' + segs.map(lezRiga).join('\n');
+}
+function lezJson(t){
+  t = String(t || '');
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if(a < 0 || b < a) throw Object.assign(new Error('json'), {tipo:'json'});
+  return JSON.parse(t.slice(a, b + 1));
+}
+/* Firebase trasforma le liste in oggetti e toglie quelle vuote: qui rimetto tutto in forma */
+function lezNorm(v){
+  v = v && typeof v === 'object' ? v : {};
+  const A = x => Array.isArray(x) ? x : (x && typeof x === 'object' ? Object.values(x) : []);
+  const S = x => typeof x === 'string' ? x : (x == null ? '' : String(x));
+  return {
+    sintesi: S(v.sintesi),
+    concetti: A(v.concetti).map(c => ({titolo: S(c && c.titolo), punti: A(c && c.punti).map(S).filter(Boolean)})).filter(c => c.titolo || c.punti.length),
+    definizioni: A(v.definizioni).map(x => ({termine: S(x && x.termine), def: S(x && x.def)})).filter(x => x.termine),
+    esempi: A(v.esempi).map(S).filter(Boolean),
+    azioni: A(v.azioni).map(S).filter(Boolean),
+    domande: A(v.domande).map(x => ({d: S(x && x.d), r: S(x && x.r)})).filter(x => x.d)
+  };
+}
+/* impronta del contenuto di una lezione, per capire se è cambiata su un altro dispositivo */
+function lezFirma(z){
+  z = z || {};
+  const sg = Array.isArray(z.segs) ? z.segs : (z.segs && typeof z.segs === 'object' ? Object.values(z.segs) : []);
+  return JSON.stringify([sg.filter(g => g && g.text).map(g => [g.t, g.text, !!g.star, !!g.mine, g.s || '']), Math.round(z.elapsed || 0),
+    z.sessione || '', z.notedUpTo || 0, z.notes ? JSON.stringify(lezNorm(z.notes)) : '', z.inserito || '']);
+}
+/* unione a tre vie dei blocchi: base = com'erano quando li ho caricati qui, loc = come sono qui, rem = come sono adesso online.
+   Tengo quello che c'è online, tolgo quello che ho eliminato qui, aggiungo quello che ho aggiunto o corretto qui. */
+const lezArr = x => Array.isArray(x) ? x : (x && typeof x === 'object' ? Object.values(x) : []);
+const lezChiaveSeg = g => (g.s || 'base') + '|' + g.t + '|' + g.text;
+const lezFirmaSegs = segs => JSON.stringify(lezArr(segs).filter(g => g && g.text).map(lezChiaveSeg));
+function lezUnisci(base, loc, rem){
+  const B = new Set(base.map(lezChiaveSeg)), Lk = new Map(loc.map(g => [lezChiaveSeg(g), g])), visti = new Set(), out = [];
+  rem.filter(g => g && g.text).forEach(g => { const k = lezChiaveSeg(g); if(visti.has(k) || (B.has(k) && !Lk.has(k))) return; visti.add(k); out.push(Lk.get(k) || g); });
+  loc.forEach(g => { const k = lezChiaveSeg(g); if(!visti.has(k) && !B.has(k)){ visti.add(k); out.push(g); } });
+  const ord = g => (g.s && g.s !== 'base') ? g.s : '0';
+  return out.map((g, i) => [g, i]).sort((a, b) => ord(a[0]) < ord(b[0]) ? -1 : ord(a[0]) > ord(b[0]) ? 1 : (a[0].t - b[0].t) || (a[1] - b[1])).map(x => x[0]);
+}
+/* appunti → HTML per l'editor del documento */
+function lezHtml(v){
+  const e = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const ul = a => '<ul>' + a.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>';
+  let h = '';
+  if(v.sintesi) h += '<h2>Sintesi</h2><p>' + e(v.sintesi) + '</p>';
+  if(v.concetti.length){ h += '<h2>Concetti chiave</h2>'; v.concetti.forEach(c => { if(c.titolo) h += '<h3>' + e(c.titolo) + '</h3>'; if(c.punti.length) h += ul(c.punti); }); }
+  if(v.definizioni.length) h += '<h2>Definizioni</h2><ul>' + v.definizioni.map(x => '<li><b>' + e(x.termine) + '</b>: ' + e(x.def) + '</li>').join('') + '</ul>';
+  if(v.esempi.length) h += '<h2>Esempi</h2>' + ul(v.esempi);
+  if(v.azioni.length) h += '<h2>Da applicare</h2>' + ul(v.azioni);
+  if(v.domande.length) h += '<h2>Domande di ripasso</h2>' + v.domande.map(q => '<p><b>' + e(q.d) + '</b><br>' + e(q.r) + '</p>').join('');
+  return h + '<p><br></p>';
+}
+async function chiediClaude(chiave, modello, prompt, finale){
+  let r;
+  try{
+    r = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{
+        'content-type':'application/json',
+        'x-api-key': chiave,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body: JSON.stringify({model: modello || CLAUDE_MODEL_DEF, max_tokens: finale ? 12000 : 8000, messages:[{role:'user', content: prompt}]})
+    });
+  }catch(e){ throw Object.assign(new Error('rete'), {tipo:'rete'}); }
+  if(!r.ok){
+    let m = ''; try{ const j = await r.json(); m = (j.error && j.error.message) || ''; }catch(e){}
+    throw Object.assign(new Error(m || ('HTTP ' + r.status)), {status: r.status});
+  }
+  const j = await r.json();
+  return (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+}
+function lezErrore(e){
+  if(e && e.tipo === 'rete') return 'Connessione con Claude non riuscita: controlla la rete e riprova.';
+  if(e && e.tipo === 'json') return 'Claude ha risposto in un formato inatteso: riprova con "Aggiorna ora".';
+  const s = e && e.status;
+  if(s === 401) return 'La chiave API non è valida: controllala in ⚙ Claude.';
+  if(s === 403) return 'La chiave API non ha i permessi per questa richiesta.';
+  if(s === 404) return 'Modello non trovato: controlla il nome del modello in ⚙ Claude.';
+  if(s === 429) return 'Troppe richieste ravvicinate: riprovo fra qualche minuto.';
+  if(s === 529 || s === 503) return 'Claude è sovraccarico in questo momento: riprova fra poco.';
+  if(s === 400) return 'Richiesta rifiutata' + (e.message ? ': ' + e.message : '') + '. Se parla di credito, ricarica il saldo nella console di Anthropic.';
+  return 'Non sono riuscito a scrivere gli appunti' + (e && e.message ? ' (' + e.message + ')' : '') + '.';
+}
+async function copiaTesto(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch(e){
+    try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(err){ return false; }
+  }
+}
+const IC_MIC = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>;
+const IC_PAUSA = <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>;
+
+function LezionePanel({doc, onSalva, onInserisci}){
+  const docId = doc.id;
+  /* i dati della lezione vivono qui mentre il documento è aperto, e vanno sul documento ogni pochi secondi */
+  const L = useRef(null);
+  if(!L.current){
+    const z = doc.lezione || {};
+    const segs = Array.isArray(z.segs) ? z.segs : (z.segs && typeof z.segs === 'object' ? Object.values(z.segs) : []);
+    L.current = {segs: segs.filter(g => g && g.text).map(g => ({...g})), elapsed: z.elapsed || 0,
+      notedUpTo: z.notedUpTo || 0, notes: z.notes ? lezNorm(z.notes) : null, inserito: z.inserito || null, sessione: z.sessione || null};
+  }
+  const [, setGiro] = useState(0);
+  const ridisegna = () => setGiro(n => n + 1);
+  const [ascolto, setAscolto] = useState(false);
+  const [parziale, setParziale] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [stato, setStato] = useState('');
+  const [nota, setNota] = useState('');
+  const [incolla, setIncolla] = useState('');
+  const [auto, setAuto] = useState(() => +leggiLS('proloco:lezAuto', '3'));
+  const [chiave, setChiave] = useState(() => leggiLS(CLAUDE_KEY, ''));
+  const [modello, setModello] = useState(() => leggiLS(CLAUDE_MODEL, CLAUDE_MODEL_DEF));
+  const [impost, setImpost] = useState(false);
+  const [bozzaChiave, setBozzaChiave] = useState('');
+  const [bozzaModello, setBozzaModello] = useState('');
+  const [lingua, setLingua] = useState(() => leggiLS('proloco:lezLingua', 'it-IT'));
+  const [selez, setSelez] = useState(null);          // null = niente selezione; altrimenti Set degli indici scelti
+  const [ultimo, setUltimo] = useState(-1);          // ultimo blocco toccato in selezione, per "dall'inizio" / "fino alla fine"
+  const [modifica, setModifica] = useState(-1);      // blocco che si sta correggendo
+  const [bozza, setBozza] = useState('');
+  /* registrazioni compresse (testo e audio), ricordate su questo dispositivo */
+  const [chiusi, setChiusi] = useState(() => { try{ const v = JSON.parse(leggiLS('proloco:lezChiusi:' + doc.id, '{}')); return {tx: v.tx || [], au: v.au || []}; }catch(e){ return {tx: [], au: []}; } });
+  const giraGruppo = (dove, sid, forza) => setChiusi(c => {
+    const l = c[dove].includes(sid) ? (forza === true ? c[dove] : c[dove].filter(x => x !== sid)) : (forza === false ? c[dove] : c[dove].concat(sid));
+    const n = {...c, [dove]: l}; scriviLS('proloco:lezChiusi:' + doc.id, JSON.stringify(n)); return n;
+  });
+  const tuttiGruppi = (dove, ids, chiudi) => setChiusi(c => { const n = {...c, [dove]: chiudi ? ids : []}; scriviLS('proloco:lezChiusi:' + doc.id, JSON.stringify(n)); return n; });
+  const [annullabile, setAnnullabile] = useState('');
+  const undo = useRef(null);
+  const [registra, setRegistra] = useState(() => AUDIO_OK && leggiLS('proloco:lezAudio', '1') === '1');
+  const [locali, setLocali] = useState([]);                   // parti salvate su questo dispositivo
+  const [remoti, setRemoti] = useState(null);                 // parti su Firebase (null = Firebase non disponibile)
+  const remotiRef = useRef(null); remotiRef.current = remoti;
+  const caricando = useRef({}), codaFB = useRef(Promise.resolve()), chiudendo = useRef(new Set());   // chiudendo: parti appena fermate, il file non è ancora completo
+  /* le parti da mostrare: quelle su Firebase + quelle di questo dispositivo non ancora caricate */
+  const clips = useMemo(() => {
+    if(remoti === null) return locali;
+    const r = Object.values(remoti).filter(c => c && c.id).map(c => ({...c, caricato: true}));
+    return r.concat(locali.filter(c => !c.caricato && !remoti[c.id])).sort(ordinaClips);
+  }, [locali, remoti]);
+  const [audioOn, setAudioOn] = useState(false);
+  const [taglio, setTaglio] = useState(null);                 // {id, da, a} della parte che si sta tagliando
+  const [play, setPlay] = useState({id: null, pos: 0, on: false});
+  const [aMsg, setAMsg] = useState('');
+  const audRef = useRef(null), playerRef = useRef(null), playRef = useRef({id: null, on: false}), urlRef = useRef({}), clipsRef = useRef([]);
+  clipsRef.current = clips;
+
+  const want = useRef(false), tStart = useRef(0), recRef = useRef(null), salvaT = useRef(null);
+  const ultimoAuto = useRef(0), riavvii = useRef([]), boxRef = useRef(null), scendi = useRef(false), busyRef = useRef(false);
+  const vuoti = useRef(0), parzRef = useRef(''), ultimoVivo = useRef(0), interrompiRef = useRef(() => {});
+  const rif = useRef({}); // valori sempre aggiornati, per i timer e il riconoscimento vocale
+  rif.current = {onSalva, onInserisci, auto, chiave, modello, lingua, ctx: {titolo: doc.titolo, obiettivo: doc.obiettivo}};
+
+  const trascorso = () => L.current.elapsed + (tStart.current ? (Date.now() - tStart.current) / 1000 : 0);
+  const foto = () => JSON.parse(JSON.stringify({segs: L.current.segs, elapsed: Math.round(trascorso()),
+    notedUpTo: L.current.notedUpTo, notes: L.current.notes, inserito: L.current.inserito || null, sessione: L.current.sessione || null}));
+  const sessOra = () => L.current.sessione || 'base';   // la registrazione in corso (ognuna riparte da 0:00)
+  const daSalvare = useRef(false);   // modifiche fatte qui e non ancora mandate
+  const docRef = useRef(doc); docRef.current = doc;
+  const baseSegs = useRef(null); if(baseSegs.current === null) baseSegs.current = L.current.segs.map(g => ({...g}));
+  const unisciRemoto = () => {
+    const rem = docRef.current && docRef.current.lezione ? lezArr(docRef.current.lezione.segs) : null;
+    if(rem && lezFirmaSegs(rem) !== lezFirmaSegs(baseSegs.current)){ L.current.segs = lezUnisci(baseSegs.current, L.current.segs, rem); ridisegna(); }
+  };
+  const salvaOra = () => {
+    clearTimeout(salvaT.current); salvaT.current = null; daSalvare.current = false;
+    /* se nel frattempo un altro dispositivo ha cambiato la trascrizione, unisco invece di sovrascrivere */
+    unisciRemoto();
+    const f = foto();
+    baseSegs.current = L.current.segs.map(g => ({...g}));
+    rif.current.onSalva(docId, f);
+  };
+  const sporco = () => { daSalvare.current = true; if(!salvaT.current) salvaT.current = setTimeout(salvaOra, 5000); };
+  const inFondo = () => { const b = boxRef.current; return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 70; };
+  useEffect(() => { if(scendi.current && boxRef.current){ boxRef.current.scrollTop = boxRef.current.scrollHeight; scendi.current = false; } });
+
+  const aggiungi = (testo, extra) => {
+    testo = String(testo || '').trim(); if(!testo) return;
+    scendi.current = inFondo();
+    const t = Math.round(trascorso()), s = L.current.segs, last = s[s.length - 1];
+    if(!extra && last && !last.mine && !last.closed && (last.s || 'base') === sessOra() && t - last.t < 45 && last.text.length < 450) last.text += ' ' + testo;
+    else s.push({t, text: testo, ...(L.current.sessione ? {s: L.current.sessione} : {}), ...(extra || {})});
+    ridisegna(); sporco();
+  };
+
+  /* ── riconoscimento vocale: il browser lo chiude dopo un po' di silenzio, quindi lo riavvio finché si ascolta.
+     Se una sessione finisce senza aver sentito nulla aspetto sempre di più prima di riavviare:
+     riavviare il microfono di continuo (soprattutto su iPhone) blocca la pagina e i tasti. ── */
+  const avviaRic = () => {
+    const rec = new SR_CLASSE();
+    rec.lang = rif.current.lingua || 'it-IT'; rec.continuous = !LEZ_IOS; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onresult = e => {
+      rec._ok = true; vuoti.current = 0;
+      let p = '';
+      for(let i = e.resultIndex; i < e.results.length; i++){
+        const x = e.results[i];
+        if(x.isFinal) aggiungi(x[0].transcript); else p += x[0].transcript;
+      }
+      if(p) scendi.current = inFondo();
+      parzRef.current = p; setParziale(p);
+    };
+    rec.onerror = e => {
+      if(e.error === 'not-allowed' || e.error === 'service-not-allowed') arrendiSR(LEZ_IOS
+        ? 'Il telefono non ha dato il permesso per microfono o riconoscimento vocale: consentilo in Impostazioni › Safari (o dal tasto «aA» nella barra) e riprova. Se hai aperto l\'app dall\'icona nella Home, prova da Safari.'
+        : 'Il browser non ha dato il permesso per il microfono: consentilo dal lucchetto accanto all\'indirizzo e riprova.');
+      else if(e.error === 'audio-capture') arrendiSR(audRef.current ? 'La trascrizione non riesce a usare il microfono insieme alla registrazione.' : 'Nessun microfono trovato su questo dispositivo.');
+      else if(e.error === 'language-not-supported') arrendiSR('Questa lingua non è disponibile per il riconoscimento vocale su questo dispositivo.');
+      else if(e.error === 'network') setMsg('Il riconoscimento vocale del browser ha bisogno di internet: riprovo appena torna la rete.');
+    };
+    rec.onend = () => {
+      if(recRef.current !== rec || !want.current) return;
+      if(parzRef.current){ aggiungi(parzRef.current); parzRef.current = ''; setParziale(''); }
+      if(!rec._ok) vuoti.current++;
+      if(vuoti.current >= 10){
+        arrendiSR(LEZ_IOS
+          ? 'Non sento parlare da un po\', quindi ho fermato la trascrizione. Su iPhone il microfono non sente l\'audio che esce dal telefono stesso: fai partire la lezione da un altro dispositivo (computer o casse) e tieni l\'iPhone vicino.'
+          : 'Non sento parlare da un po\', quindi ho fermato la trascrizione: controlla che l\'audio della lezione esca dalle casse e premi di nuovo il microfono.');
+        return;
+      }
+      const ora = Date.now();
+      riavvii.current = riavvii.current.filter(x => ora - x < 15000); riavvii.current.push(ora);
+      if(riavvii.current.length > 8){ arrendiSR('Il riconoscimento vocale si interrompe di continuo: premi di nuovo il microfono per riprovare.'); return; }
+      const attesa = rec._ok ? (LEZ_IOS ? 400 : 250) : Math.min(8000, 1000 * Math.pow(2, Math.min(vuoti.current - 1, 3)));
+      setTimeout(() => { if(want.current && recRef.current === rec) avviaRic(); }, attesa);
+    };
+    recRef.current = rec;
+    try{ rec.start(); }catch(e){}
+  };
+  const parti = () => {
+    const conAudio = registra && AUDIO_OK;
+    if((!SR_CLASSE && !conAudio) || want.current) return;
+    setMsg(''); want.current = true; tStart.current = Date.now(); riavvii.current = []; vuoti.current = 0; parzRef.current = '';
+    if(!ultimoAuto.current) ultimoAuto.current = Date.now();
+    setAscolto(true);
+    /* su iPhone prima prendo il microfono per la registrazione, poi parte la trascrizione:
+       se partono insieme il telefono nega il microfono alla registrazione */
+    if(conAudio && LEZ_IOS){ avviaAudio().then(() => { if(want.current && SR_CLASSE && !recRef.current) avviaRic(); }); return; }
+    if(SR_CLASSE) avviaRic();
+    if(conAudio) avviaAudio();
+  };
+  /* la trascrizione si ferma ma, se sto registrando, l'audio continua */
+  const arrendiSR = testo => {
+    if(!audRef.current){ ferma(testo); return; }
+    const rec = recRef.current; recRef.current = null;
+    if(parzRef.current){ aggiungi(parzRef.current); parzRef.current = ''; }
+    if(rec){ rec.onresult = rec.onend = rec.onerror = null; setTimeout(() => { try{ rec.abort(); }catch(e){} }, 0); }
+    setParziale(''); setMsg(testo + ' La registrazione audio continua.');
+  };
+
+  /* ── registrazione audio ── */
+  const ricaricaAudio = () => audioLeggi(docId).then(setLocali).catch(() => {});
+  useEffect(() => { if(AUDIO_OK) ricaricaAudio(); }, []);
+  /* ── sincronizzazione con Firebase ── */
+  useEffect(() => {
+    if(!AUDIO_OK || !HAS_FB || !fbDb) return;
+    const r = fbDb.ref(ROOT + '/audioParti/' + docId);
+    const cb = r.on('value', sn => setRemoti(sn.val() || {}), () => { setRemoti(null); setAMsg('Firebase non accetta l\'audio: le registrazioni restano solo su questo dispositivo.'); });
+    return () => r.off('value', cb);
+  }, []);
+  const caricaParte = async c => {
+    caricando.current[c.id] = true;
+    try{
+      const giaSu = (await conTempo(fbDb.ref(ROOT + '/audioFile/' + c.blobId).once('value'), 30000)).val();
+      if(!giaSu){
+        const b = await audioBlob(c.blobId); if(!b) throw new Error('file non trovato');
+        setAMsg('Carico l\'audio su Firebase…');
+        await audioCaricaFB(c.blobId, b, c.mime);
+      }
+      const r = {...c, caricato: true, agg: c.agg || Date.now()};
+      await conTempo(fbDb.ref(ROOT + '/audioParti/' + docId + '/' + c.id).set(audioPulisci(r)), 30000);
+      await audioScrivi(null, [r]);
+      setAMsg(''); ricaricaAudio();
+    }catch(e){
+      setAMsg('Non riesco a caricare l\'audio su Firebase (' + ((e && e.message) || 'errore') + '): resta su questo dispositivo e riprovo la prossima volta che apri la lezione.');
+    }
+  };
+  useEffect(() => {
+    if(!AUDIO_OK || remoti === null) return;
+    const live = audRef.current && audRef.current.blobId;
+    /* parti eliminate da un altro dispositivo */
+    const via = locali.filter(c => c.caricato && !remoti[c.id]);
+    if(via.length){
+      const usati = new Set(Object.values(remoti).map(c => c.blobId).concat(locali.filter(c => !via.includes(c)).map(c => c.blobId)));
+      audioTogli(via.map(c => c.id), [...new Set(via.map(c => c.blobId))].filter(b => !usati.has(b))).then(ricaricaAudio);
+    }
+    /* già su Firebase ma non segnate qui */
+    const segna = locali.filter(c => !c.caricato && remoti[c.id]);
+    if(segna.length) audioScrivi(null, segna.map(c => ({...c, caricato: true}))).then(ricaricaAudio);
+    /* da caricare (non quella che sto registrando) */
+    locali.filter(c => !c.caricato && !remoti[c.id] && c.blobId !== live && !chiudendo.current.has(c.blobId) && !caricando.current[c.id])
+      .forEach(c => { caricando.current[c.id] = true; codaFB.current = codaFB.current.then(() => caricaParte(c)); });   // uno alla volta
+  }, [remoti, locali]);
+  const salvaClips = list => {
+    const R = remotiRef.current, ora = Date.now();
+    const loc = list.map(c => R !== null && (c.caricato || R[c.id]) ? {...c, caricato: true, agg: ora} : {...c, caricato: false, agg: ora});
+    if(R !== null) loc.filter(c => c.caricato).forEach(c => fbDb.ref(ROOT + '/audioParti/' + docId + '/' + c.id).set(audioPulisci(c)).catch(() => {}));
+    return audioScrivi(null, loc).then(ricaricaAudio);
+  };
+  const togliClips = list => {
+    const ids = new Set(list.map(c => c.id));
+    const restano = clipsRef.current.filter(c => !ids.has(c.id));
+    const blobVia = [...new Set(list.map(c => c.blobId))].filter(b => !restano.some(c => c.blobId === b));
+    if(remotiRef.current !== null){
+      list.forEach(c => fbDb.ref(ROOT + '/audioParti/' + docId + '/' + c.id).remove().catch(() => {}));
+      blobVia.forEach(audioTogliFB);
+    }
+    return audioTogli([...ids], blobVia).then(ricaricaAudio);
+  };
+  /* il file: da questo dispositivo, altrimenti da Firebase (e poi lo tengo qui) */
+  const prendiBlob = async blobId => {
+    let b = await audioBlob(blobId).catch(() => null);
+    if(b || remotiRef.current === null) return b || null;
+    setAMsg('Scarico l\'audio da Firebase…');
+    try{ b = await audioScaricaFB(blobId); }catch(e){ b = null; }
+    if(b){ await audioScrivi({id: blobId, blob: b}, []).catch(() => {}); setAMsg(''); }
+    else setAMsg('Non riesco a scaricare questo audio da Firebase: controlla la connessione e riprova.');
+    return b;
+  };
+  const salvaAudio = async (A, fine) => {
+    if(fine){ clearInterval(A.timer); if(!A.tieniStream){ try{ A.stream && A.stream.getTracks().forEach(t => t.stop()); }catch(e){} } }
+    if(A.scarta){ if(fine){ chiudendo.current.delete(A.blobId); audioTogli([A.clipId], [A.blobId]).then(ricaricaAudio); } return; }
+    if(!A.chunks.length){ if(fine){ chiudendo.current.delete(A.blobId); ricaricaAudio(); } return; }
+    const blob = new Blob(A.chunks, {type: A.mime});
+    let dur = Math.max(0.5, ((A.fine || Date.now()) - A.start) / 1000);
+    if(fine){ const vera = await durataAudio(blob).catch(() => 0); if(vera > 0.3) dur = vera; }   // a fine parte uso la durata vera del file
+    const clip = {id: A.clipId, docId, blobId: A.blobId, sess: A.sess, t0: A.t0, da: 0, a: dur, durTot: dur, blobSize: blob.size, mime: A.mime, creato: A.creato};
+    const u = urlRef.current[A.blobId]; if(u){ URL.revokeObjectURL(u); delete urlRef.current[A.blobId]; if(playerRef.current && playerRef.current._blob === A.blobId) playerRef.current._blob = null; }
+    audioScrivi({id: A.blobId, blob}, [clip]).then(() => { if(fine) chiudendo.current.delete(A.blobId); return ricaricaAudio(); })
+      .catch(() => setAMsg('Non sono riuscito a salvare l\'audio su questo dispositivo: forse lo spazio è pieno.'));
+  };
+  const avviaAudio = async () => {
+    if(!AUDIO_OK || audRef.current) return;
+    const A = {chunks: [], blobId: uid(), clipId: uid(), creato: nowISO()};
+    audRef.current = A;
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true}});
+      if(audRef.current !== A){ stream.getTracks().forEach(t => t.stop()); return; }   // fermato mentre chiedeva il permesso
+      stream.getAudioTracks().forEach(t => { t.onended = () => { if(audRef.current && audRef.current.stream === stream) interrompiRef.current(); }; });
+      avviaRegistratore(A, stream);
+      setAudioOn(true); setAMsg('');
+      try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+    }catch(e){
+      if(audRef.current === A) audRef.current = null;
+      setAudioOn(false);
+      const negato = e && e.name === 'NotAllowedError';
+      const testo = 'Non riesco a registrare l\'audio (' + (negato ? 'permesso del microfono negato' : 'microfono non disponibile') + ').' +
+        (negato ? (LEZ_IOS ? ' Su iPhone: Impostazioni › App › Safari › Microfono → «Chiedi» o «Consenti»; se l\'app è aperta dall\'icona nella Home, chiudila del tutto, riaprila e alla richiesta del microfono premi «Consenti».'
+                           : ' Consenti il microfono dal lucchetto accanto all\'indirizzo e riprova.') : '');
+      if(SR_CLASSE && want.current) setMsg(testo + ' Intanto continuo con la sola trascrizione.');
+      else ferma(testo);
+    }
+  };
+  const avviaRegistratore = (A, stream) => {
+    const rec = new MediaRecorder(stream, AUDIO_MIME ? {mimeType: AUDIO_MIME, audioBitsPerSecond: 32000} : {audioBitsPerSecond: 32000});
+    A.stream = stream; A.rec = rec; A.mime = rec.mimeType || AUDIO_MIME || 'audio/webm';
+    rec.ondataavailable = e => { if(e.data && e.data.size) A.chunks.push(e.data); };
+    rec.onstop = () => {
+      if(!A.fine){   // fermato dal dispositivo (schermo bloccato, microfono preso da un'altra app…)
+        A.fine = Math.min(Date.now(), (ultimoVivo.current || Date.now()) + 1500);
+        chiudendo.current.add(A.blobId);
+        if(audRef.current === A) setTimeout(() => ripresaRef.current && interrompiRef.current(), 0);
+      }
+      salvaAudio(A, true);
+    };
+    A.t0 = trascorso(); A.start = Date.now(); A.sess = sessOra();
+    rec.start(5000);
+    A.timer = setInterval(() => salvaAudio(A, false), 30000);   // salvo spesso: se la pagina si chiude non perdo tutto
+  };
+  /* durante la registrazione: chiudo la parte in corso (diventa modificabile) e ne comincio subito un'altra,
+     oppure scarto quello registrato finora e riparto da adesso. Il microfono resta acceso. */
+  const nuovaParte = scarta => {
+    const A = audRef.current; if(!A || !A.rec || A.rec.state === 'inactive') return;
+    if(scarta && !confirm('Scartare quello che hai registrato in questa parte? La registrazione continua da adesso.')) return;
+    if(playRef.current.id === A.clipId) pausaAudio();
+    clearInterval(A.timer);
+    A.tieniStream = true; A.scarta = !!scarta; A.fine = Date.now(); chiudendo.current.add(A.blobId);
+    const B = {chunks: [], blobId: uid(), clipId: uid(), creato: nowISO()};
+    audRef.current = B;
+    try{ A.rec.stop(); }catch(e){ salvaAudio(A, true); }
+    try{ avviaRegistratore(B, A.stream); }catch(e){ audRef.current = null; setAudioOn(false); setAMsg('Non riesco a ripartire con la registrazione: premi pausa e poi di nuovo il microfono.'); }
+    setAMsg(scarta ? 'Parte scartata: registro da adesso.' : 'Parte chiusa: ora puoi tagliarla, scaricarla o eliminarla. La registrazione continua.');
+  };
+  /* importare un audio registrato altrove (memo vocali, file scaricato…) */
+  const importaAudio = async files => {
+    const lista = [...(files || [])]; if(!lista.length) return;
+    let fatti = 0;
+    for(const f of lista){
+      setAMsg('Importo «' + f.name + '»…');
+      const dur = await durataAudio(f);
+      if(!dur){ setAMsg('Non riesco a leggere «' + f.name + '»: prova con un file mp3, m4a o wav.'); continue; }
+      const blobId = uid();
+      try{
+        await audioScrivi({id: blobId, blob: f}, [{id: uid(), docId, blobId, sess: uid(), t0: 0, da: 0, a: dur, durTot: dur, blobSize: f.size,
+          mime: f.type || 'audio/mpeg', creato: nowISO(), nome: f.name}]);
+        fatti++;
+      }catch(e){ setAMsg('Non sono riuscito a salvare «' + f.name + '» su questo dispositivo: forse lo spazio è pieno.'); }
+    }
+    await ricaricaAudio();
+    if(fatti) setAMsg(fatti === 1 ? 'Audio importato.' : fatti + ' audio importati.');
+  };
+  const fermaAudio = () => {
+    const A = audRef.current; if(!A) return;
+    audRef.current = null; setAudioOn(false);
+    if(!A.fine) A.fine = Date.now();
+    if(A.rec && A.rec.state !== 'inactive'){ chiudendo.current.add(A.blobId); try{ A.rec.stop(); }catch(e){ salvaAudio(A, true); } }
+    else { clearInterval(A.timer); try{ A.stream && A.stream.getTracks().forEach(t => t.stop()); }catch(e){} }
+  };
+  /* ── ascolto della registrazione ── */
+  const urlDi = blobId => urlRef.current[blobId] ? Promise.resolve(urlRef.current[blobId])
+    : prendiBlob(blobId).then(b => b ? (urlRef.current[blobId] = URL.createObjectURL(b)) : null);
+  const suona = async (clip, pos) => {
+    let p = playerRef.current;
+    if(!p){
+      p = playerRef.current = new Audio(); p.preload = 'auto';
+      p.ontimeupdate = () => {
+        const P = playRef.current, cs = clipsRef.current, c = cs.find(x => x.id === P.id);
+        if(!c || !P.on) return;
+        if(p.currentTime >= c.a - 0.05){
+          p.pause();
+          const nx = cs[cs.indexOf(c) + 1];
+          if(nx && (nx.sess || 'base') === (c.sess || 'base') && !(audRef.current && audRef.current.blobId === nx.blobId)) suona(nx, nx.da);
+          else { playRef.current = {id: c.id, on: false}; setPlay({id: c.id, pos: c.a, on: false}); }
+          return;
+        }
+        setPlay(x => x.id === c.id ? {...x, pos: p.currentTime} : x);
+      };
+      p.onended = () => { playRef.current = {...playRef.current, on: false}; setPlay(x => ({...x, on: false})); };
+    }
+    const url = await urlDi(clip.blobId);
+    if(!url){ setAMsg('Questa parte della registrazione non è più su questo dispositivo.'); return; }
+    if(p._blob !== clip.blobId){
+      p.src = url; p._blob = clip.blobId;
+      await new Promise(r => { if(p.readyState >= 1) return r(); p.onloadedmetadata = () => r(); setTimeout(r, 4000); });
+    }
+    const t = Math.max(clip.da, Math.min(pos, clip.a - 0.2));
+    try{ p.currentTime = t; }catch(e){}
+    playRef.current = {id: clip.id, on: true};
+    setPlay({id: clip.id, pos: t, on: true});
+    try{ await p.play(); }catch(e){ playRef.current = {id: clip.id, on: false}; setPlay(x => ({...x, on: false})); }
+  };
+  const pausaAudio = () => {
+    const p = playerRef.current; if(p) p.pause();
+    playRef.current = {...playRef.current, on: false}; setPlay(x => ({...x, on: false}));
+  };
+  const vaiA = (clip, pos) => {
+    const p = playerRef.current;
+    if(play.id === clip.id && play.on && p){ try{ p.currentTime = pos; }catch(e){} setPlay(x => ({...x, pos})); }
+    else { pausaAudio(); setPlay({id: clip.id, pos, on: false}); playRef.current = {id: clip.id, on: false}; }
+  };
+  const posDi = c => play.id === c.id ? Math.min(c.a, Math.max(c.da, play.pos)) : c.da;
+  const clipDi = g => clips.find(c => (c.sess || 'base') === (g.s || 'base') && g.t >= c.t0 + c.da - 1 && g.t <= c.t0 + c.a + 1);
+  /* numerazione delle registrazioni (ognuna riparte da 0:00) */
+  const sessioni = [...new Set(L.current.segs.map(g => g.s || 'base').concat(clips.map(c => c.sess || 'base'), (ascolto || L.current.elapsed) ? [sessOra()] : []))]
+    .sort((a, b) => sessChiave(a) < sessChiave(b) ? -1 : sessChiave(a) > sessChiave(b) ? 1 : 0);
+  const numSess = x => sessioni.indexOf(x || 'base') + 1;
+  const piuSess = sessioni.length > 1;
+  const nomeParte = c => {
+    const stesse = clips.filter(x => (x.sess || 'base') === (c.sess || 'base')), k = stesse.indexOf(c) + 1;
+    return piuSess ? 'Registrazione ' + numSess(c.sess) + (stesse.length > 1 ? ' · parte ' + k : '') : 'Parte ' + k;
+  };
+  const nuovaRegistrazione = () => {
+    if(ascolto) return;
+    const vuota = !L.current.elapsed && !L.current.segs.some(g => (g.s || 'base') === sessOra()) && !clips.some(c => (c.sess || 'base') === sessOra());
+    if(!vuota){ L.current.sessione = uid(); L.current.elapsed = 0; salvaOra(); }
+    parti();
+  };
+  const applicaTaglio = () => {
+    const T = taglio, c = clips.find(x => x.id === T.id); if(!c) return;
+    if(play.id === c.id) pausaAudio();
+    setTaglio(null);
+    salvaClips([{...c, da: T.da, a: T.a}]);
+  };
+  const dividi = c => {
+    const pos = posDi(c); if(pos <= c.da + 1 || pos >= c.a - 1) return;
+    if(play.id === c.id) pausaAudio();
+    setTaglio(null);
+    salvaClips([{...c, a: pos}, {...c, id: uid(), da: pos}]);
+  };
+  const eliminaParte = (c, k) => {
+    if(!confirm('Eliminare «' + nomeParte(c) + '»? Non si può annullare.')) return;
+    if(play.id === c.id) pausaAudio();
+    togliClips([c]);
+  };
+  const eliminaTutto = () => {
+    if(!confirm('Eliminare tutta la registrazione audio di questa lezione' + (remotiRef.current !== null ? ', da tutti i dispositivi' : ' da questo dispositivo') + '? La trascrizione resta. Non si può annullare.')) return;
+    pausaAudio();
+    togliClips(clips);
+  };
+  const scaricaParte = async (c, k) => {
+    const nome = (doc.titolo || 'Lezione').replace(/[\\/:*?"<>|]+/g, ' ').trim() + ' - ' + nomeParte(c).replace(/ · /g, ' ').toLowerCase();
+    try{
+      const b = await prendiBlob(c.blobId); if(!b) return;
+      if(c.da < 0.5 && c.a > c.durTot - 0.5){
+        const orig = c.nome && /\.([a-z0-9]{2,4})$/i.exec(c.nome);
+        const ext = orig ? orig[1] : /mp4|m4a|aac/.test(c.mime) ? 'm4a' : /ogg/.test(c.mime) ? 'ogg' : /mpeg|mp3/.test(c.mime) ? 'mp3' : /wav/.test(c.mime) ? 'wav' : 'webm';
+        scaricaBlob(b, nome + '.' + ext); return;
+      }
+      setAMsg('Preparo il file della parte tagliata…');
+      scaricaBlob(await audioWav(b, c.da, c.a), nome + '.wav'); setAMsg('');
+    }catch(e){ setAMsg('Non sono riuscito a preparare il file audio.'); }
+  };
+  const ferma = (testo) => {
+    const eraAttivo = want.current;
+    want.current = false;
+    if(tStart.current){ L.current.elapsed = trascorso(); tStart.current = 0; }
+    if(parzRef.current){ aggiungi(parzRef.current); parzRef.current = ''; }   // la frase a metà non va persa
+    const rec = recRef.current; recRef.current = null;
+    if(rec){ rec.onresult = rec.onend = rec.onerror = null; setTimeout(() => { try{ rec.abort(); }catch(e){} }, 0); }
+    fermaAudio();
+    setAscolto(false); setParziale('');
+    if(testo) setMsg(testo);
+    ridisegna(); salvaOra();
+    const R = rif.current;
+    if(eraAttivo && !testo && R.auto && R.chiave && !busyRef.current && lezParole(L.current.segs.slice(L.current.notedUpTo)) >= 40) aggiornaRef.current(false);
+  };
+  /* uscendo dal documento: smetto di ascoltare e salvo */
+  useEffect(() => () => {
+    const stava = want.current;
+    want.current = false;
+    const rec = recRef.current; recRef.current = null;
+    try{ rec && rec.abort(); }catch(e){}
+    fermaAudio();
+    try{ playerRef.current && playerRef.current.pause(); }catch(e){}
+    Object.values(urlRef.current).forEach(u => URL.revokeObjectURL(u));
+    if(tStart.current){ L.current.elapsed = trascorso(); tStart.current = 0; }
+    clearTimeout(salvaT.current);
+    /* salvo solo se qui è cambiato qualcosa: altrimenti rischierei di sovrascrivere con una copia vecchia
+       la trascrizione fatta nel frattempo su un altro dispositivo */
+    if(stava || daSalvare.current){ unisciRemoto(); rif.current.onSalva(docId, foto()); }
+  }, []);
+  /* la trascrizione arrivata da un altro dispositivo: la mostro subito, se qui non sto ascoltando né modificando */
+  useEffect(() => {
+    const z = doc.lezione || {};
+    if(want.current || daSalvare.current || salvaT.current || modifica >= 0) return;
+    if(lezFirma(z) === lezFirma(L.current)) return;
+    const sg = Array.isArray(z.segs) ? z.segs : (z.segs && typeof z.segs === 'object' ? Object.values(z.segs) : []);
+    L.current = {segs: sg.filter(g => g && g.text).map(g => ({...g})), elapsed: z.elapsed || 0, notedUpTo: z.notedUpTo || 0,
+      notes: z.notes ? lezNorm(z.notes) : null, inserito: z.inserito || null, sessione: z.sessione || null};
+    baseSegs.current = L.current.segs.map(g => ({...g}));
+    undo.current = null; setAnnullabile(''); setSelez(null); ridisegna();
+  }, [doc.lezione]);
+  useEffect(() => {
+    const via = () => { if(salvaT.current || (want.current && document.visibilityState === 'hidden')) salvaOra(); };
+    window.addEventListener('pagehide', via); document.addEventListener('visibilitychange', via);
+    return () => { window.removeEventListener('pagehide', via); document.removeEventListener('visibilitychange', via); };
+  }, []);
+  /* il cronometro */
+  const [, setTic] = useState(0);
+  useEffect(() => { if(!ascolto) return; ultimoVivo.current = Date.now();
+    const t = setInterval(() => { ultimoVivo.current = Date.now(); setTic(x => x + 1); }, 1000); return () => clearInterval(t); }, [ascolto]);
+  /* ── schermo acceso mentre si ascolta, e controllo al ritorno se il dispositivo ha interrotto tutto ── */
+  const interrompi = () => {
+    if(!want.current) return;
+    const t = Math.min(Date.now(), (ultimoVivo.current || Date.now()) + 1000);
+    if(tStart.current){ L.current.elapsed += Math.max(0, (t - tStart.current) / 1000); tStart.current = 0; }   // il tempo da bloccato non conta
+    const A = audRef.current; if(A && !A.fine) A.fine = t;
+    ferma('Registrazione interrotta (schermo bloccato o app chiusa): quello registrato fino a quel momento è salvato. Premi il microfono per continuare.');
+  };
+  const controllaRipresa = () => {
+    if(!want.current) return;
+    const A = audRef.current;
+    const audioMorto = A && A.rec && (A.rec.state === 'inactive' || (A.stream && A.stream.getAudioTracks().every(t => t.readyState === 'ended')));
+    const congelato = LEZ_IOS && Date.now() - (ultimoVivo.current || Date.now()) > 8000;   // su iPhone/iPad la pagina era ferma
+    if(audioMorto || congelato) interrompi();
+  };
+  const ripresaRef = useRef(controllaRipresa); ripresaRef.current = controllaRipresa;
+  interrompiRef.current = interrompi;
+  useEffect(() => {
+    if(!ascolto) return;
+    let attivo = true, lock = null;
+    const prendi = () => { try{ navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { if(attivo) lock = w; else w.release(); }).catch(() => {}); }catch(e){} };
+    prendi();
+    const vis = () => { if(document.visibilityState === 'visible'){ ripresaRef.current(); if(attivo && want.current) prendi(); } };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('pageshow', vis);
+    return () => { attivo = false; document.removeEventListener('visibilitychange', vis); window.removeEventListener('pageshow', vis); try{ lock && lock.release(); }catch(e){} };
+  }, [ascolto]);
+
+  /* ── appunti con Claude ── */
+  const aggiorna = async (finale) => {
+    if(busyRef.current) return;
+    const R = rif.current;
+    if(!R.chiave){ setImpost(true); setStato('Per gli appunti automatici collega Claude con la tua chiave API, oppure usa "Copia per Claude".'); return; }
+    const n = L.current.segs.length;
+    const pezzo = finale ? L.current.segs.slice() : L.current.segs.slice(L.current.notedUpTo);
+    if(!pezzo.length){ setStato('Niente di nuovo da aggiungere agli appunti.'); return; }
+    if(n) L.current.segs[n - 1].closed = true;
+    busyRef.current = true; setBusy(true);
+    setStato(finale ? 'Claude scrive gli appunti finali…' : 'Claude aggiorna gli appunti…');
+    try{
+      const testo = await chiediClaude(R.chiave, R.modello, lezPrompt(R.ctx, pezzo, L.current.notes, finale), finale);
+      L.current.notes = lezNorm(lezJson(testo));
+      L.current.notedUpTo = n;
+      ridisegna(); salvaOra();
+      const ora = new Date().toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
+      setStato(finale ? 'Appunti finali pronti alle ' + ora + ': premi "Metti nel documento" per portarli negli appunti qui sotto.' : 'Appunti aggiornati alle ' + ora + '.');
+    }catch(e){
+      setStato(lezErrore(e));
+      if(e && e.status === 429) ultimoAuto.current = Date.now() + 180000;
+    }
+    busyRef.current = false; setBusy(false);
+  };
+  const aggiornaRef = useRef(aggiorna); aggiornaRef.current = aggiorna;
+  useEffect(() => {
+    const t = setInterval(() => {
+      const R = rif.current;
+      if(!want.current || !R.auto || !R.chiave || busyRef.current) return;
+      if(Date.now() - ultimoAuto.current >= R.auto * 60000 && lezParole(L.current.segs.slice(L.current.notedUpTo)) >= 60){
+        ultimoAuto.current = Date.now(); aggiornaRef.current(false);
+      }
+    }, 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  const segna = () => {
+    const s = L.current.segs;
+    for(let i = s.length - 1; i >= 0; i--){ if(!s[i].mine){ s[i].star = true; s[i].closed = true; ridisegna(); sporco(); return; } }
+  };
+  const aggiungiMia = () => { const v = nota.trim(); if(!v) return; aggiungi(v, {mine:true}); setNota(''); };
+  const aggiungiIncollato = () => {
+    const parti_ = incolla.split(/\n+/).map(x => x.trim()).filter(Boolean);
+    if(!parti_.length) return;
+    parti_.forEach(p => aggiungi(p, {closed:true}));
+    setIncolla('');
+  };
+  const svuota = () => {
+    if(ascolto) return;
+    if(!confirm('Cancellare la trascrizione e gli appunti di Claude di questa lezione? Il testo nel documento resta com\'è.')) return;
+    L.current = {...LEZ_VUOTA(), inserito: null};
+    undo.current = null; setAnnullabile(''); setSelez(null); setModifica(-1);
+    setStato(''); setMsg(''); ridisegna(); salvaOra();
+  };
+  /* ── modifica della trascrizione: correggi, elimina, taglia, unisci (con annulla) ── */
+  const cambiaSegs = (nuovi, notedUpTo, testo) => {
+    undo.current = {segs: L.current.segs.map(g => ({...g})), notedUpTo: L.current.notedUpTo, dopo: nuovi.length};
+    L.current.segs = nuovi; L.current.notedUpTo = Math.min(notedUpTo, nuovi.length);
+    setSelez(null); setUltimo(-1); setModifica(-1); setAnnullabile(testo);
+    ridisegna(); salvaOra();
+  };
+  const eliminaSegs = idx => {
+    if(!idx.size) return;
+    const s = L.current.segs;
+    const prima = s.slice(0, L.current.notedUpTo).filter((g, i) => !idx.has(i)).length;
+    cambiaSegs(s.filter((g, i) => !idx.has(i)), prima, idx.size === 1 ? 'Eliminato 1 blocco.' : 'Eliminati ' + idx.size + ' blocchi.');
+  };
+  const unisciSegs = idx => {
+    const o = [...idx].sort((a, b) => a - b); if(o.length < 2) return;
+    const s = L.current.segs, primo = o[0];
+    const unito = {...s[primo], text: o.map(i => s[i].text).join(' '), closed: true};
+    if(o.some(i => s[i].star)) unito.star = true;
+    const via = new Set(o.slice(1));
+    const nuovi = s.map((g, i) => i === primo ? unito : g).filter((g, i) => !via.has(i));
+    const prima = s.slice(0, L.current.notedUpTo).filter((g, i) => !via.has(i)).length;
+    cambiaSegs(nuovi, prima, 'Uniti ' + o.length + ' blocchi.');
+  };
+  const annulla = () => {
+    const u = undo.current; if(!u) return;
+    const arrivati = L.current.segs.slice(u.dopo);   // quello trascritto nel frattempo non va perso
+    L.current.segs = u.segs.concat(arrivati); L.current.notedUpTo = u.notedUpTo;
+    undo.current = null; setAnnullabile(''); setSelez(null); setModifica(-1);
+    ridisegna(); salvaOra();
+  };
+  const iniziaModifica = i => { const g = L.current.segs[i]; if(!g) return; g.closed = true; setModifica(i); setBozza(g.text); };
+  const salvaModifica = () => {
+    const i = modifica; if(i < 0) return;
+    setModifica(-1);
+    const g = L.current.segs[i], v = bozza.trim();
+    if(!g) return;
+    if(!v){ eliminaSegs(new Set([i])); return; }
+    if(g.text !== v){ g.text = v; undo.current = null; setAnnullabile(''); ridisegna(); sporco(); }
+  };
+  const tocca = i => {
+    setSelez(sel => { const n = new Set(sel || []); if(n.has(i)) n.delete(i); else n.add(i); return n; });
+    setUltimo(i);
+  };
+  const selezIntervallo = (da, a) => { const n = new Set(); for(let i = da; i <= a; i++) n.add(i); setSelez(n); };
+  const [copiato, setCopiato] = useState('');
+  const copiaSelezione = async () => {
+    const t = [...selez].sort((a, b) => a - b).map(i => L.current.segs[i]).filter(Boolean).map(g => g.text).join('\n');
+    const ok = await copiaTesto(t);
+    setCopiato(ok ? 'Copiato ✓' : 'Copia non riuscita'); setTimeout(() => setCopiato(''), 2500);
+  };
+  const copiaTrascrizione = async () => {
+    const ok = await copiaTesto(L.current.segs.map(lezRiga).join('\n'));
+    setStato(ok ? 'Trascrizione copiata.' : 'Copia non riuscita.');
+  };
+  /* cronometro a zero quando non c'è niente di trascritto né registrato */
+  const azzera = () => { if(ascolto) return; L.current.elapsed = 0; L.current.notedUpTo = 0; setMsg(''); ridisegna(); salvaOra(); };
+  const inserisci = () => {
+    const v = L.current.notes; if(!v) return;
+    if(L.current.inserito && !confirm('Gli appunti di Claude sono già stati messi nel documento. Li aggiungo di nuovo in fondo?')) return;
+    L.current.inserito = nowISO();
+    clearTimeout(salvaT.current); salvaT.current = null;
+    rif.current.onInserisci(docId, lezHtml(v), foto());   // testo e lezione insieme, in un solo salvataggio
+    ridisegna();
+    setStato('Appunti messi nel documento, qui sotto: puoi modificarli come vuoi.');
+  };
+  const copiaPerClaude = async () => {
+    const ok = await copiaTesto(lezPromptManuale(rif.current.ctx, L.current.segs));
+    setStato(ok ? 'Copiato: incollalo in una chat con Claude, poi incolla la risposta negli appunti qui sotto.' : 'Copia non riuscita.');
+  };
+  const salvaImpost = () => {
+    const k = bozzaChiave.trim(), m = bozzaModello.trim() || CLAUDE_MODEL_DEF;
+    if(k){ scriviLS(CLAUDE_KEY, k); setChiave(k); }
+    scriviLS(CLAUDE_MODEL, m); setModello(m);
+    setBozzaChiave(''); setImpost(false); setStato(k || chiave ? 'Claude collegato su questo dispositivo.' : '');
+  };
+  const togliChiave = () => { scriviLS(CLAUDE_KEY, null); setChiave(''); setBozzaChiave(''); setStato('Chiave rimossa da questo dispositivo.'); };
+
+  const segs = L.current.segs, v = L.current.notes;
+  const daFareAI = lezParole(segs.slice(L.current.notedUpTo));
+  const gruppiTx = [], statTx = {};
+  segs.forEach((g, i) => { const k = g.s || 'base'; if(!statTx[k]){ statTx[k] = {n: 0, p: 0, idx: []}; gruppiTx.push(k); } statTx[k].n++; statTx[k].p += lezParole([g]); statTx[k].idx.push(i); });
+  const txChiusi = gruppiTx.filter(k => chiusi.tx.includes(k));
+  /* quanti blocchi selezionati per registrazione: si vedono anche quelli fuori schermo o in un gruppo compresso */
+  const selPer = selez ? gruppiTx.map(k => [k, statTx[k].idx.filter(j => selez.has(j)).length]).filter(x => x[1]) : [];
+  const nomeGr = k => piuSess ? 'Registrazione ' + numSess(k) : 'Trascrizione';
+  const eliminaSelezione = () => {
+    if(!selez || !selez.size) return;
+    if(selez.size > 3 || selPer.length > 1){
+      const righe = selPer.map(([k, n]) => '• ' + nomeGr(k) + ': ' + n + (n === 1 ? ' blocco' : ' blocchi') + (n === statTx[k].n ? ' (tutta)' : '')).join('\n');
+      if(!confirm('Eliminare ' + selez.size + ' blocchi?\n' + righe + '\n\nSubito dopo puoi ancora premere «↶ Annulla».')) return;
+    }
+    eliminaSegs(selez);
+  };
+  return (
+    <div className="lez">
+      <div className="sec-h"><h3>Ascolto</h3><div className="rule"></div>
+        <button className="link-btn" onClick={() => { setImpost(o => !o); setBozzaModello(modello); }}>{chiave ? '⚙ Claude' : '⚙ Appunti automatici (a pagamento)'}</button>
+      </div>
+
+      {impost && (
+        <div className="lez-impost">
+          <p style={{marginTop:0}}>Gli appunti automatici usano una <b>chiave API di Claude</b>: la crei su console.anthropic.com, alla voce API Keys.
+            Si paga a consumo, a parte rispetto all'abbonamento a Claude. La chiave resta solo su questo dispositivo: non va su Firebase né negli altri tuoi dispositivi.</p>
+          <div className="f"><label>Chiave API {chiave ? '(già salvata: scrivine una nuova solo per cambiarla)' : ''}</label>
+            <input type="password" autoComplete="off" value={bozzaChiave} placeholder={chiave ? '••••••••' + chiave.slice(-4) : 'sk-ant-…'} onChange={e => setBozzaChiave(e.target.value)}/></div>
+          <div className="f"><label>Modello</label>
+            <input value={bozzaModello} onChange={e => setBozzaModello(e.target.value)} placeholder={CLAUDE_MODEL_DEF}/></div>
+          <div className="lez-azioni" style={{marginTop:8}}>
+            <button className="btn sm primary" onClick={salvaImpost}>Salva</button>
+            {chiave && <button className="btn sm danger" onClick={togliChiave}>Rimuovi chiave</button>}
+            <button className="btn sm ghost" onClick={() => setImpost(false)}>Chiudi</button>
+          </div>
+        </div>
+      )}
+
+      <div className="lez-rec">
+        <button className={'lez-btn' + (ascolto ? ' on' : '')} disabled={!SR_CLASSE && !(registra && AUDIO_OK)} onClick={() => ascolto ? ferma() : parti()}
+          aria-label={ascolto ? 'Metti in pausa' : 'Avvia ascolto'} title={ascolto ? 'Metti in pausa' : 'Avvia ascolto'}>{ascolto ? IC_PAUSA : IC_MIC}</button>
+        <div>
+          <div className="lez-tempo">{fmtTempo(trascorso())}
+            {!ascolto && L.current.elapsed > 0 && !segs.length && !clips.length &&
+              <button className="link-btn lez-azzera" title="Riporta il cronometro a zero (non c'è niente di registrato da perdere)" onClick={azzera}>↺ Azzera</button>}</div>
+          <div className="lez-sub">{ascolto ? (audioOn ? (recRef.current ? 'In ascolto · ● registrazione' : '● Registrazione in corso') : 'In ascolto…')
+            : !SR_CLASSE ? (registra && AUDIO_OK ? 'Questo browser non trascrive: posso solo registrare l\'audio.' : 'Questo browser non trascrive: usa Chrome o Edge sul computer, oppure incolla il testo.')
+            : segs.length || clips.length ? 'In pausa: il microfono riprende questa registrazione' : 'Premi e fai partire la lezione'}</div>
+          {!ascolto && (segs.length > 0 || clips.length > 0 || L.current.elapsed > 0) &&
+            <button className="btn sm" style={{marginTop:6}} onClick={nuovaRegistrazione} title="Comincia un'altra registrazione, con il cronometro da 0:00">＋ Nuova registrazione</button>}
+        </div>
+        <span className="spacer"></span>
+        {AUDIO_OK && <label className="lez-auto" title={HAS_FB ? "Salva anche l'audio, poi lo carica su Firebase" : "Salva anche l'audio su questo dispositivo"}>
+          <input type="checkbox" checked={registra} disabled={ascolto}
+            onChange={e => { setRegistra(e.target.checked); scriviLS('proloco:lezAudio', e.target.checked ? '1' : '0'); }}/> Registra audio
+        </label>}
+        <label className="lez-auto">Lingua
+          <select value={lingua} disabled={ascolto} title={ascolto ? 'Metti in pausa per cambiare lingua' : 'Lingua in cui parla la lezione'}
+            onChange={e => { setLingua(e.target.value); scriviLS('proloco:lezLingua', e.target.value); }}>
+            {LEZ_LINGUE.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+          </select>
+        </label>
+        {chiave && <label className="lez-auto">Appunti automatici
+          <select value={auto} onChange={e => { setAuto(+e.target.value); scriviLS('proloco:lezAuto', e.target.value); }}>
+            <option value="0">solo a mano</option><option value="2">ogni 2 min</option><option value="3">ogni 3 min</option><option value="5">ogni 5 min</option>
+          </select>
+        </label>}
+      </div>
+      {msg && <div className="lez-msg">{msg}</div>}
+
+      <div className={'lez-tx' + (selez ? ' sel' : '')} ref={boxRef}>
+        {!segs.length && !parziale && (
+          <div className="lez-vuoto">{LEZ_IOS
+            ? 'La trascrizione compare qui mentre ascolti. Su iPhone il microfono non sente l\'audio che esce dal telefono stesso: fai partire la lezione su un altro dispositivo (computer o casse) e tieni l\'iPhone vicino.'
+            : 'La trascrizione compare qui mentre ascolti. Tieni Learnn e quest\'app in due finestre affiancate, entrambe visibili, con l\'audio che esce dalle casse.'}</div>
+        )}
+        {segs.map((g, i) => (<React.Fragment key={i}>
+          {(i === 0 || (segs[i - 1].s || 'base') !== (g.s || 'base')) && (() => {
+            const k = g.s || 'base', st = statTx[k], ch = chiusi.tx.includes(k), tutti = selez && st.idx.every(j => selez.has(j));
+            return (
+              <div className={'lez-sep' + (ch ? ' chiuso' : '')}>
+                <button className="lez-sep-t" onClick={e => { e.stopPropagation(); giraGruppo('tx', k); }} title={ch ? 'Espandi' : 'Comprimi'}>
+                  {ch ? '▸' : '▾'} {piuSess ? 'Registrazione ' + numSess(k) : 'Trascrizione'}</button>
+                <span className="lez-sep-i">{st.n} {st.n === 1 ? 'blocco' : 'blocchi'} · {st.p} parole</span>
+                {selez && <button className="link-btn" onClick={e => { e.stopPropagation(); const n = new Set(selez); st.idx.forEach(j => tutti ? n.delete(j) : n.add(j)); setSelez(n); }}>
+                  {tutti ? 'Deseleziona il gruppo' : 'Seleziona il gruppo'}</button>}
+              </div>
+            );
+          })()}
+          {!chiusi.tx.includes(g.s || 'base') && (<div className={'lez-seg' + (g.mine ? ' mia' : '') + (g.star ? ' star' : '') + (selez && selez.has(i) ? ' selez' : '')}
+            onClick={selez ? () => tocca(i) : undefined}>
+            {!selez && clipDi(g) ? (
+              <button className="tb" title="Ascolta da qui" onClick={e => { e.stopPropagation(); const c = clipDi(g); suona(c, g.t - c.t0 - 6); }}>▶ {fmtTempo(g.t)}</button>
+            ) : <span className="t">{fmtTempo(g.t)}</span>}
+            {modifica === i ? (
+              <textarea className="lez-mod" autoFocus value={bozza} onChange={e => setBozza(e.target.value)} onBlur={salvaModifica}
+                onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); e.currentTarget.blur(); } else if(e.key === 'Escape'){ setBozza(g.text); setModifica(-1); } }}/>
+            ) : (
+              <span className="x" title={selez ? '' : 'Tocca per correggere'} onClick={selez ? undefined : () => iniziaModifica(i)}>{g.mine && <b>Mia nota · </b>}{g.text}</span>
+            )}
+            {selez ? <span className="ck">{selez.has(i) ? '☑' : '☐'}</span> : (
+              <span className="az">
+                <button className="s" title="Segna come importante" aria-label="Segna come importante"
+                  onClick={() => { if(g.star) delete g.star; else g.star = true; ridisegna(); sporco(); }}>★</button>
+                <button className="d" title="Elimina questo blocco" aria-label="Elimina questo blocco" onMouseDown={e => e.preventDefault()}
+                  onClick={() => eliminaSegs(new Set([i]))}>✕</button>
+              </span>
+            )}
+          </div>)}
+        </React.Fragment>))}
+        {parziale && <div className="lez-parz">{parziale}</div>}
+      </div>
+      {segs.length > 0 && (
+        <div className="lez-strum">
+          {!selez ? (<>
+            <span className="lez-info">{lezParole(segs)} parole · tocca un testo per correggerlo</span>
+            <span className="spacer"></span>
+            <button className="btn sm ghost" onClick={() => { setModifica(-1); setUltimo(-1); setSelez(new Set()); }} title="Scegli più blocchi da eliminare o unire">☐ Seleziona</button>
+            {txChiusi.length < gruppiTx.length
+              ? <button className="btn sm ghost" onClick={() => tuttiGruppi('tx', gruppiTx, true)} title="Comprimi il testo di tutte le registrazioni">⊟ Comprimi tutto</button>
+              : <button className="btn sm ghost" onClick={() => tuttiGruppi('tx', [], false)} title="Mostra il testo di tutte le registrazioni">⊞ Espandi tutto</button>}
+            <button className="btn sm ghost" onClick={copiaTrascrizione}>⧉ Copia testo</button>
+            {!ascolto && <button className="btn sm ghost danger" onClick={svuota}>Svuota</button>}
+          </>) : (<>
+            <span className="lez-info">{copiato || (selez.size ? selez.size + ' selezionati' + (selPer.length > 1 || (piuSess && selPer.length) ? ': ' + selPer.map(([k, n]) => nomeGr(k).replace('Registrazione ', 'Reg. ') + ' ' + n).join(' · ') : '') : 'Tocca i blocchi da scegliere')}</span>
+            <span className="spacer"></span>
+            {ultimo >= 0 && <button className="btn sm ghost" onClick={() => selezIntervallo(0, ultimo)} title="Seleziona dall'inizio fino a questo blocco">↑ Dall'inizio</button>}
+            {ultimo >= 0 && <button className="btn sm ghost" onClick={() => selezIntervallo(ultimo, segs.length - 1)} title="Seleziona da questo blocco fino alla fine">↓ Fino alla fine</button>}
+            <button className="btn sm ghost" onClick={() => selezIntervallo(0, segs.length - 1)}>Tutti</button>
+            {selez.size > 0 && <button className="btn sm ghost" onClick={() => setSelez(new Set())} title="Togli la selezione da tutti i blocchi">Nessuno</button>}
+            <button className="btn sm" disabled={!selez.size} onClick={copiaSelezione} title="Copia il testo dei blocchi selezionati">⧉ Copia</button>
+            {selez.size > 1 && <button className="btn sm" onClick={() => unisciSegs(selez)}>Unisci</button>}
+            <button className="btn sm danger" disabled={!selez.size} onClick={eliminaSelezione}>Elimina{selez.size ? ' (' + selez.size + ')' : ''}</button>
+            <button className="btn sm ghost" onClick={() => setSelez(null)}>Fine</button>
+          </>)}
+        </div>
+      )}
+      {annullabile && <div className="lez-annulla">{annullabile}<button className="link-btn" onClick={annulla}>↶ Annulla</button>
+        <button className="link-btn" onClick={() => { undo.current = null; setAnnullabile(''); }}>OK</button></div>}
+
+      <div className="lez-riga">
+        <button className="btn sm" onClick={segna} disabled={!segs.some(g => !g.mine)}>★ Segna importante</button>
+        <input className="lez-nota" value={nota} placeholder="Una tua nota, con l'orario della lezione…"
+          onChange={e => setNota(e.target.value)} onKeyDown={e => { if(e.key === 'Enter'){ e.preventDefault(); aggiungiMia(); } }}/>
+        <button className="btn sm" onClick={aggiungiMia}>Aggiungi</button>
+      </div>
+      <details className="lez-incolla">
+        <summary>Niente microfono? Incolla una trascrizione</summary>
+        <textarea value={incolla} onChange={e => setIncolla(e.target.value)} placeholder="Incolla qui il testo della lezione (sottotitoli, trascrizione…)"/>
+        <div className="lez-azioni">
+          <button className="btn sm" onClick={aggiungiIncollato}>Aggiungi alla trascrizione</button>
+        </div>
+      </details>
+
+      {AUDIO_OK && (
+        <div className="lez-audio">
+          <div className="sec-h"><h3>Registrazione</h3><div className="rule"></div></div>
+          {aMsg && <div className="lez-amsg">{aMsg}</div>}
+          {!clips.length && !audioOn && <div className="lez-amsg">{registra
+            ? 'Ancora nessuna registrazione: premi il microfono e l\'audio comparirà qui, diviso in parti (una per ogni avvio e pausa).'
+            : 'Spunta «Registra audio» qui sopra e premi il microfono: l\'audio comparirà qui.'}</div>}
+          {audioOn && audRef.current && (
+            <div className="lez-live">
+              <span className="rec">● In registrazione</span>
+              <span className="t">{piuSess ? 'registrazione ' + numSess(audRef.current.sess) + ' · ' : ''}parte {clips.filter(c => !(audRef.current && c.blobId === audRef.current.blobId) && (c.sess || 'base') === (audRef.current.sess || 'base')).length + 1} · {fmtTempo(audRef.current.start ? (Date.now() - audRef.current.start) / 1000 : 0)}</span>
+              <span className="spacer"></span>
+              <button className="btn sm" onClick={() => nuovaParte(false)} title="Chiude la parte registrata finora (poi puoi tagliarla, scaricarla o eliminarla) e continua a registrare">⏎ Chiudi parte</button>
+              <button className="btn sm ghost danger" onClick={() => nuovaParte(true)} title="Butta via quello registrato in questa parte e ricomincia da adesso">✕ Scarta</button>
+            </div>
+          )}
+          {piuSess && clips.length > 1 && (() => {
+            const ids = [...new Set(clips.map(c => c.sess || 'base'))], tutti = ids.every(x => chiusi.au.includes(x));
+            return ids.length > 1 && <div className="lez-strum" style={{marginTop:0, marginBottom:6}}><span className="spacer"></span>
+              <button className="btn sm ghost" onClick={() => tuttiGruppi('au', ids, !tutti)}>{tutti ? '⊞ Espandi tutto' : '⊟ Comprimi tutto'}</button></div>;
+          })()}
+          {clips.map((c, k) => {
+            const live = !!(audRef.current && audRef.current.blobId === c.blobId);
+            const sel = play.id === c.id, pos = posDi(c), T = taglio && taglio.id === c.id ? taglio : null;
+            const sid = c.sess || 'base', inizio = k === 0 || (clips[k - 1].sess || 'base') !== sid, chiuso = chiusi.au.includes(sid) && !live;
+            const stesse = clips.filter(x => (x.sess || 'base') === sid);
+            return (<React.Fragment key={c.id}>
+              {piuSess && inizio && (
+                <div className="lez-gruppo">
+                  <button className="lez-sep-t" onClick={() => giraGruppo('au', sid)} title={chiuso ? 'Espandi' : 'Comprimi'}>{chiuso ? '▸' : '▾'} Registrazione {numSess(sid)}</button>
+                  <span className="lez-sep-i">{stesse.length} {stesse.length === 1 ? 'parte' : 'parti'} · {fmtTempo(stesse.reduce((n, x) => n + x.a - x.da, 0))}</span>
+                </div>
+              )}
+              {!chiuso && <div className={'lez-parte' + (live ? ' live' : '')}>
+                <div className="lez-parte-r">
+                  <button className="lez-play" onClick={() => sel && play.on ? pausaAudio() : suona(c, pos >= c.a - 0.3 ? c.da : pos)}
+                    aria-label={sel && play.on ? 'Pausa' : 'Ascolta'}>{sel && play.on ? '❚❚' : '▶'}</button>
+                  <div className="lez-parte-n"><b>{nomeParte(c)}</b>{c.nome && <span title={c.nome}>· {c.nome.length > 28 ? c.nome.slice(0, 26) + '…' : c.nome}</span>}
+                    <span>{fmtTempo(c.t0 + c.da)}–{fmtTempo(c.t0 + c.a)}</span>
+                    {live && <span className="rec">● in registrazione</span>}
+                    {!live && remoti !== null && !c.caricato && <span title="Ancora solo su questo dispositivo">⇡ da caricare</span>}</div>
+                  <span className="lez-parte-t">{fmtTempo(pos - c.da)} / {fmtTempo(c.a - c.da)}</span>
+                  {!live && <>
+                    <button className="btn sm ghost" title="Taglia l'inizio o la fine, o dividi in due" onClick={() => setTaglio(T ? null : {id: c.id, da: c.da, a: c.a})}>✂ Taglia</button>
+                    <button className="btn sm ghost" title="Scarica il file audio" onClick={() => scaricaParte(c, k)}>⬇</button>
+                    <button className="btn sm ghost danger" title="Elimina questa parte" onClick={() => eliminaParte(c, k)}>✕</button>
+                  </>}
+                </div>
+                <input type="range" className="lez-barra" min={c.da} max={c.a} step="0.1" value={pos} onChange={e => vaiA(c, +e.target.value)} aria-label="Posizione"/>
+                {T && (
+                  <div className="lez-taglio">
+                    <div className="lez-taglio-r"><span>Inizio <b>{fmtTempo(T.da)}</b></span>
+                      <input type="range" min="0" max={c.durTot} step="0.5" value={T.da} onChange={e => setTaglio({...T, da: Math.min(+e.target.value, T.a - 1)})}/>
+                      <button className="btn sm ghost" onClick={() => setTaglio({...T, da: Math.min(pos, T.a - 1)})}>⇤ Da qui</button></div>
+                    <div className="lez-taglio-r"><span>Fine <b>{fmtTempo(T.a)}</b></span>
+                      <input type="range" min="0" max={c.durTot} step="0.5" value={T.a} onChange={e => setTaglio({...T, a: Math.max(+e.target.value, T.da + 1)})}/>
+                      <button className="btn sm ghost" onClick={() => setTaglio({...T, a: Math.max(pos, T.da + 1)})}>⇥ Fin qui</button></div>
+                    <div className="lez-azioni">
+                      <button className="btn sm primary" onClick={applicaTaglio}>Applica</button>
+                      <button className="btn sm" disabled={pos <= c.da + 1 || pos >= c.a - 1} onClick={() => dividi(c)} title="Divide la parte in due nel punto in cui sei: poi puoi eliminarne una">Dividi qui</button>
+                      <button className="btn sm ghost" onClick={() => setTaglio(null)}>Annulla</button>
+                    </div>
+                    <div className="lez-info">Porta la barra dove vuoi tagliare e usa «Da qui» / «Fin qui». Il taglio non cancella nulla: puoi sempre riallargare inizio e fine. Per togliere un pezzo in mezzo: «Dividi qui» due volte, poi elimina la parte centrale.</div>
+                  </div>
+                )}
+              </div>}
+            </React.Fragment>);
+          })}
+          {clips.length > 0 && (
+            <div className="lez-strum">
+              <span className="lez-info">{fmtTempo(clips.reduce((n, c) => n + c.a - c.da, 0))} · {fmtMB([...new Map(clips.map(c => [c.blobId, c.blobSize || 0])).values()].reduce((n, x) => n + x, 0))} · {remoti !== null ? '☁ su Firebase, la senti da tutti i tuoi dispositivi' : 'solo su questo dispositivo'}{remoti !== null && clips.some(c => !c.caricato) ? ' (alcune parti ancora da caricare)' : ''}</span>
+              <span className="spacer"></span>
+              {!audioOn && <button className="btn sm ghost danger" onClick={eliminaTutto}>Elimina tutta la registrazione</button>}
+            </div>
+          )}
+          <div className="lez-strum">
+            <label className="btn sm ghost" title="Aggiungi un audio registrato altrove (memo vocali, mp3, m4a, wav…)">⤒ Importa un audio
+              <input type="file" className="lez-imp" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac" multiple onChange={e => { importaAudio(e.target.files); e.target.value = ''; }}/></label>
+          </div>
+        </div>
+      )}
+
+      <div className="sec-h"><h3>Appunti di Claude</h3><div className="rule"></div></div>
+      {!chiave ? (<>
+      <div className="lez-azioni">
+        <button className="btn sm primary" disabled={!segs.length} onClick={copiaPerClaude} title="Copia richiesta e trascrizione, da incollare in una chat con Claude">⧉ Copia per Claude</button>
+      </div>
+      <div className="lez-vuoto" style={{padding:'8px 0'}}>A fine lezione premi «Copia per Claude», incolla il testo in una chat con Claude e poi incolla la sua risposta negli appunti qui sotto. Gratis, senza chiave API.</div>
+      </>) : (
+      <div className="lez-azioni">
+        <button className="btn sm" disabled={busy || !segs.length} onClick={() => aggiorna(false)}>Aggiorna ora{daFareAI && v ? ' (' + daFareAI + ' parole nuove)' : ''}</button>
+        <button className="btn sm primary" disabled={busy || !segs.length} onClick={() => aggiorna(true)}>Appunti finali</button>
+        <button className="btn sm" disabled={busy || !v} onClick={inserisci}>Metti nel documento ↓</button>
+        <button className="btn sm ghost" disabled={!segs.length} onClick={copiaPerClaude} title="Copia richiesta e trascrizione, da incollare in una chat con Claude">Copia per Claude</button>
+      </div>)}
+      {stato && <div className={'lez-stato' + (busy ? ' busy' : '')}>{stato}</div>}
+      {v ? (
+        <details className="lez-note" open={!L.current.inserito}>
+          <summary>{L.current.inserito ? 'Anteprima (già messa nel documento)' : 'Anteprima degli appunti'}</summary>
+          {v.sintesi && <><h4>Sintesi</h4><p>{v.sintesi}</p></>}
+          {v.concetti.length > 0 && <><h4>Concetti chiave</h4>{v.concetti.map((c, i) => (
+            <div key={i}>{c.titolo && <h5>{c.titolo}</h5>}{c.punti.length > 0 && <ul>{c.punti.map((p, j) => <li key={j}>{p}</li>)}</ul>}</div>))}</>}
+          {v.definizioni.length > 0 && <><h4>Definizioni</h4><ul>{v.definizioni.map((x, i) => <li key={i}><b>{x.termine}</b>: {x.def}</li>)}</ul></>}
+          {v.esempi.length > 0 && <><h4>Esempi</h4><ul>{v.esempi.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+          {v.azioni.length > 0 && <><h4>Da applicare</h4><ul>{v.azioni.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+          {v.domande.length > 0 && <><h4>Domande di ripasso</h4>{v.domande.map((q, i) => <p key={i}><b>{q.d}</b><br/>{q.r}</p>)}</>}
+        </details>
+      ) : (
+        !stato && chiave && <div className="lez-vuoto" style={{padding:'8px 0'}}>Mentre ascolti, Claude aggiorna gli appunti da solo ogni pochi minuti. A fine lezione premi "Appunti finali", poi "Metti nel documento".</div>
+      )}
+    </div>
+  );
+}
+
 /* ═══════════ app ═══════════ */
 function App(){
   const [user,setUser] = useState(HAS_FB? undefined : null);
@@ -10083,6 +11364,7 @@ function App(){
                         {d.tipo==='riunione' && <span className="tag meet">{d.stato||'riunione'}</span>}
                         {d.tipo==='excel' && <span className="tag xl">Excel</span>}
                         {d.tipo==='disegno' && <span className="tag draw">disegno</span>}
+                        {d.tipo==='lezione' && <span className="tag lez">lezione</span>}
                         {d.tipo==='piano' && <span className="tag piano">piano{(d.contenuti||[]).length ? ' · ' + (d.contenuti||[]).length + ' uscite' : ''}</span>}
                         {d.tipo==='foglio' && <span className="tag foglio">foglio</span>}
                         {aperteAz>0 && <span className="tag todo">{aperteAz} da fare</span>}
@@ -10351,6 +11633,28 @@ function App(){
     if(!d) return;
     saveDoc(id, {...d, disegno: dis, aggiornato: nowISO()});
   };
+
+  /* la lezione (trascrizione e appunti di Claude): salvata sul documento da cui arriva.
+     Se c'è testo dell'editor ancora in attesa lo porto con me, così un salvataggio non cancella l'altro. */
+  const [rtVer,setRtVer] = useState(0);
+  const prendiCorpo = (id, d) => {
+    const p = corpoInAttesa.current;
+    if(p && p.id === id){ clearTimeout(bodyTimer.current); corpoInAttesa.current = null; return p.html; }
+    return d.corpo || '';
+  };
+  const onLezione = (id, lez) => {
+    const d = documentiRef.current[id];
+    if(!d) return;
+    saveDoc(id, {...d, corpo: prendiCorpo(id, d), lezione: lez, aggiornato: nowISO()});
+  };
+  /* gli appunti di Claude finiscono in fondo al testo del documento; l'editor si ricarica per mostrarli */
+  const inserisciLezione = (id, html, lez) => {
+    const d = documentiRef.current[id];
+    if(!d) return;
+    saveDoc(id, {...d, corpo: prendiCorpo(id, d) + html, lezione: lez || d.lezione, aggiornato: nowISO()});
+    setRtVer(v=>v+1);
+  };
+
 
   const onFoglio = (fg, id) => {
     const d = documentiRef.current[id];
@@ -10695,6 +11999,7 @@ function App(){
                 if(t === 'disegno' && !doc.disegno) p.disegno = {tratti:[], h:1414, sfondo:'bianco'};
                 if(t === 'piano'){ if(!doc.contenuti) p.contenuti = []; if(['in preparazione','in corso','concluso'].indexOf(doc.stato) < 0) p.stato = 'in preparazione'; }
                 if(t === 'foglio' && !doc.foglio) p.foglio = MODELLI_FOGLIO.vuoto.crea();
+                if(t === 'lezione'){ if(!doc.lezione) p.lezione = {segs:[], elapsed:0, notedUpTo:0, notes:null}; if(!doc.data) p.data = today(); }
                 patchDoc(p);
               }}>
                 <option value="piano">Piano</option>
@@ -10703,6 +12008,7 @@ function App(){
                 <option value="nota">Appunto</option>
                 <option value="disegno">Disegno</option>
                 <option value="excel">Excel</option>
+                <option value="lezione">Lezione</option>
               </select>
             </div>
             <div className="f"><label>{isPiano ? 'Data evento / lancio' : 'Data'}</label>
@@ -10760,6 +12066,15 @@ function App(){
               <Lavagna docKey={doc.id} value={doc.disegno} onChange={dis=>onDisegno(dis, doc.id)}/>
               <div className="sec-h"><h3>Appunti</h3><div className="rule"></div></div>
               <RichText docKey={doc.id} value={doc.corpo} onChange={onBody} ro={!puoScrivere} placeholder="Note sul disegno…"/>
+            </>
+          ) : doc.tipo==='lezione' ? (
+            <>
+              {puoScrivere
+                ? <LezionePanel key={doc.id} doc={doc} onSalva={onLezione} onInserisci={inserisciLezione}/>
+                : <div className="empty" style={{margin:'6px 0 14px'}}>Ascolto, trascrizione e registrazione li usa chi può modificare: qui sotto trovi gli appunti della lezione.</div>}
+              <div className="sec-h"><h3>Appunti</h3><div className="rule"></div></div>
+              <RichText key={'lez' + rtVer} docKey={doc.id} value={doc.corpo} onChange={onBody} ro={!puoScrivere}
+                placeholder="Gli appunti della lezione arrivano qui con «Metti nel documento»; puoi scriverci anche tu…"/>
             </>
           ) : isPiano ? (
             <>
@@ -11115,6 +12430,7 @@ function App(){
                   {d.tipo==='riunione' && <span className="tag meet">{d.stato||'riunione'}</span>}
                         {d.tipo==='excel' && <span className="tag xl">Excel</span>}
                         {d.tipo==='disegno' && <span className="tag draw">disegno</span>}
+                        {d.tipo==='lezione' && <span className="tag lez">lezione</span>}
                         {d.tipo==='piano' && <span className="tag piano">piano{(d.contenuti||[]).length ? ' · ' + (d.contenuti||[]).length + ' uscite' : ''}</span>}
                         {d.tipo==='foglio' && <span className="tag foglio">foglio</span>}
                   {aperte>0 && !d.cestinato && <span className="tag todo">{aperte} da fare</span>}
