@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "15 dic 2026 (3) · Invita: link per far collaborare qualcuno a un solo documento";
+window.APP_VER = "15 dic 2026 (4) · ordine del giorno: i titoli non restano più schiacciati riaprendo la parte";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -6669,6 +6669,9 @@ function RichText({value, onChange, placeholder, docKey, ro}){
    Ora la posizione della pagina viene rimessa com'era e l'altezza cambia solo se serve davvero. */
 function adattaAltezza(el){
   if(!el) return;
+  // campo nascosto (parte del documento richiusa): adesso misurerebbe 0 e resterebbe schiacciato;
+  // lo misuro quando torna visibile (vedi ResizeObserver in AutoLine)
+  if(!el.getClientRects().length) return;
   const x = window.scrollX, y = window.scrollY;
   const col = el.closest && el.closest('.col-doc');
   const yc = col ? col.scrollTop : 0;
@@ -6686,6 +6689,14 @@ function AutoLine({value, onChange, placeholder, className, onEnter, autofocus})
   const fit = () => adattaAltezza(ref.current);
   useEffect(fit, [value]);
   useEffect(()=>{ const h=()=>fit(); window.addEventListener('resize',h); return ()=>window.removeEventListener('resize',h); },[]);
+  // quando il campo ricompare (parte riaperta) o cambia larghezza, rimisuro l'altezza
+  useEffect(()=>{
+    if(!ref.current || !window.ResizeObserver) return;
+    let w = -1;
+    const ro = new ResizeObserver(en=>{ const nw = Math.round(en[0].contentRect.width); if(nw !== w){ w = nw; fit(); } });
+    ro.observe(ref.current);
+    return ()=>ro.disconnect();
+  },[]);
   useEffect(()=>{
     if(autofocus && ref.current){
       ref.current.focus({preventScroll:true});
