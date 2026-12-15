@@ -7,8 +7,44 @@
       "utenti": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || (auth.uid === $uid && !data.exists() && (!root.child('proloco/utenti').exists() || newData.child('ruolo').val() === 'attesa')))"
+          ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || (auth.uid === $uid && !data.exists() && !newData.child('docs').exists() && (!root.child('proloco/utenti').exists() || newData.child('ruolo').val() === 'attesa' || newData.child('ruolo').val() === 'ospite')))",
+          "docs": {
+            "$docId": {
+              ".write": "auth != null && auth.uid === $uid && root.child('proloco/utenti').child($uid).exists() && (!newData.exists() || (newData.child('codice').isString() && root.child('proloco/inviti').child(newData.child('codice').val()).child('docId').val() === $docId && root.child('proloco/inviti').child(newData.child('codice').val()).child('permesso').val() === newData.child('permesso').val()))"
+            }
+          }
         }
+      },
+      "inviti": {
+        ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'editor')",
+        "$codice": {
+          ".read": "auth != null"
+        }
+      },
+      "documenti": {
+        ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'editor')",
+        "$docId": {
+          ".read": "auth != null && root.child('proloco/utenti').child(auth.uid).child('docs').child($docId).exists()",
+          ".write": "auth != null && root.child('proloco/utenti').child(auth.uid).child('docs').child($docId).child('permesso').val() === 'modifica' && newData.exists() && newData.child('sezioneId').val() === data.child('sezioneId').val() && newData.child('cestinato').val() === data.child('cestinato').val() && newData.child('archiviato').val() === data.child('archiviato').val()"
+        }
+      },
+      "storico": {
+        ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'editor')",
+        "$docId": {
+          ".read": "auth != null && root.child('proloco/utenti').child(auth.uid).child('docs').child($docId).exists()",
+          ".write": "auth != null && root.child('proloco/utenti').child(auth.uid).child('docs').child($docId).child('permesso').val() === 'modifica'"
+        }
+      },
+      "presenze": {
+        ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'editor')",
+        "$docId": {
+          ".read": "auth != null && root.child('proloco/utenti').child(auth.uid).child('docs').child($docId).exists()",
+          ".write": "auth != null && root.child('proloco/utenti').child(auth.uid).child('docs').child($docId).exists()"
+        }
+      },
+      "formato": {
+        ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'editor')",
+        ".read": "auth != null && root.child('proloco/utenti').child(auth.uid).child('docs').exists()"
       },
       "$ramo": {
         ".write": "auth != null && (root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'admin' || root.child('proloco/utenti').child(auth.uid).child('ruolo').val() === 'editor')"
