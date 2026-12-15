@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "15 dic 2026 (4) · ordine del giorno: i titoli non restano più schiacciati riaprendo la parte";
+window.APP_VER = "15 dic 2026 (5) · gruppi incollati da un altro documento: si aprono, chiudono e sciolgono subito";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -3526,6 +3526,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
   };
 
   const raggruppa = () => {
+    try{ sistemaGruppi(); }catch(err){}
     srotolaConSelezione();                       // il testo incollato chiuso in un <div> unico va aperto prima
     const sel = window.getSelection();
     const r = (sel && sel.rangeCount) ? sel.getRangeAt(0) : null;
@@ -3632,6 +3633,7 @@ function RichText({value, onChange, placeholder, docKey, ro}){
     });
   };
   const sciogli = () => {
+    try{ sistemaGruppi(); }catch(err){}
     /* selezione che prende più gruppi (anche tutto il documento con Ctrl/Cmd+A) o il titolo di un gruppo:
        li sciolgo tutti, interi. Prima ne scioglieva al massimo uno e gli altri restavano con la freccetta. */
     const s0 = window.getSelection();
@@ -6651,6 +6653,10 @@ function RichText({value, onChange, placeholder, docKey, ro}){
           // il testo arriva con il suo formato: grassetti, colori, elenchi e collegamenti restano
           if(html && html.trim()) document.execCommand('insertHTML', false, ripulisciIncollato(html));
           else document.execCommand('insertText', false, testoPiano);
+          /* un gruppo copiato da un altro documento: il browser incollandolo spesso gli toglie il contenitore
+             e restano titolo e contenuto "sciolti" (freccetta visibile ma niente apri/chiudi/sciogli).
+             Li rimetto insieme subito, non solo alla prossima apertura del documento. */
+          if(html && /grp/.test(html)){ try{ srotolaContenitori(); sistemaGruppi(); sistemaVociSciolte(); rigaSottoGruppi(); }catch(err){} }
           emit();
         }}
       />
