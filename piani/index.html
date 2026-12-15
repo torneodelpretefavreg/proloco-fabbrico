@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "15 dic 2026 (5) · gruppi incollati da un altro documento: si aprono, chiudono e sciolgono subito";
+window.APP_VER = "16 dic 2026 · scrivere in due: il testo si aggiorna dal vivo, «sta scrivendo», niente sovrascritture";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -915,6 +915,14 @@ body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
 .chi-sono{font-size:11.5px;color:var(--ink-soft);padding:8px 12px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chi-sono b{font-weight:600}
 
+/* scrittura insieme: chi c'è e chi sta scrivendo */
+.presenti{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:var(--muted);margin:-2px 0 10px}
+.presenti .p-n{display:inline-flex;align-items:center;gap:5px;color:var(--ink-soft)}
+.presenti .p-n i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.presenti .p-n em{color:var(--accent);font-style:italic}
+.presenti .p-n em::after{content:'…';display:inline-block;animation:puntini 1.2s steps(3,end) infinite;overflow:hidden;width:1.1em;vertical-align:bottom}
+@keyframes puntini{0%{width:.3em}50%{width:.7em}100%{width:1.1em}}
+.banner-doc.unione{background:#fff4e0;color:#7a4b00}
 /* inviti e ospiti */
 .inv-link{display:flex;gap:6px;align-items:center;margin:8px 0}
 .inv-link input{flex:1;min-width:0;font-size:12.5px}
@@ -2396,6 +2404,146 @@ const SCHEDE_RT = [['base','Base'], ['testo','Testo'], ['elenchi','Elenchi'], ['
   const avvia = () => new MutationObserver(sistema).observe(document.body, {childList:true, subtree:true});
   if(document.body) avvia(); else document.addEventListener('DOMContentLoaded', avvia);
 })();
+/* ═══════════ SCRIVERE IN DUE NELLO STESSO TESTO ═══════════
+   Il testo si unisce a blocchi (paragrafi, voci d'elenco, righe di tabella, gruppi): si parte dalla versione
+   comune (base), si guarda cosa ho cambiato io (mio) e cosa ha cambiato l'altro (loro).
+   Pezzi cambiati da uno solo: si prende quel cambiamento. Aggiunte nello stesso punto: restano tutte e due.
+   Stesso pezzo cambiato da tutti e due: tengo il mio e conto un "conflitto" (la versione dell'altro va
+   in Versioni precedenti). Elenchi, gruppi e tabelle si uniscono anche dentro, voce per voce. */
+const UNI_CONTENITORI = /^(UL|OL|DIV|TABLE|TBODY|THEAD|TFOOT|TR|BLOCKQUOTE)$/;
+const uniNodi = (html) => { const t = document.createElement('template'); t.innerHTML = html || ''; return t.content; };
+const uniPezzi = (radice) => Array.from(radice.childNodes)
+  .filter(n => n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim()))
+  .map(n => n.nodeType === 1 ? n.outerHTML : n.textContent);
+function uniCoppie(a, b){            // sottosequenza comune più lunga: coppie [i, j] crescenti
+  let ini = 0; while(ini < a.length && ini < b.length && a[ini] === b[ini]) ini++;
+  let fa = a.length, fb = b.length; while(fa > ini && fb > ini && a[fa-1] === b[fb-1]){ fa--; fb--; }
+  const coppie = []; for(let k = 0; k < ini; k++) coppie.push([k, k]);
+  const n = fa - ini, m = fb - ini;
+  if(n > 0 && m > 0){
+    if(n * m > 4000000){            // testi enormi: mi accontento degli uguali in testa e in coda
+    } else {
+      const L = new Int32Array((n + 1) * (m + 1));
+      for(let i = n - 1; i >= 0; i--) for(let j = m - 1; j >= 0; j--)
+        L[i * (m + 1) + j] = a[ini + i] === b[ini + j] ? L[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(L[(i + 1) * (m + 1) + j], L[i * (m + 1) + j + 1]);
+      let i = 0, j = 0;
+      while(i < n && j < m){
+        if(a[ini + i] === b[ini + j]){ coppie.push([ini + i, ini + j]); i++; j++; }
+        else if(L[(i + 1) * (m + 1) + j] >= L[i * (m + 1) + j + 1]) i++; else j++;
+      }
+    }
+  }
+  for(let k = 0; k < a.length - fa; k++) coppie.push([fa + k, fb + k]);
+  return coppie;
+}
+function uniElemento(o, a, b, prof){
+  const eo = uniNodi(o).firstElementChild, ea = uniNodi(a).firstElementChild, eb = uniNodi(b).firstElementChild;
+  if(!eo || !ea || !eb || eo.tagName !== ea.tagName || eo.tagName !== eb.tagName || !UNI_CONTENITORI.test(eo.tagName)) return null;
+  const soloElementi = (e) => Array.from(e.childNodes).every(n => n.nodeType === 1 || !n.textContent.trim());
+  if(![eo, ea, eb].every(soloElementi)) return null;
+  const r = uniTre(uniPezzi(eo), uniPezzi(ea), uniPezzi(eb), prof);
+  const fuori = ea.cloneNode(false);
+  const t = document.createElement('template'); t.innerHTML = '<' + ea.tagName.toLowerCase() + '>' + r.pezzi.join('') + '</' + ea.tagName.toLowerCase() + '>';
+  const dentro = t.content.firstElementChild;
+  if(dentro) while(dentro.firstChild) fuori.appendChild(dentro.firstChild); else return null;
+  return {html: fuori.outerHTML, conflitti: r.conflitti};
+}
+function uniTre(o, a, b, prof){
+  const oa = new Map(uniCoppie(o, a)), ob = new Map(uniCoppie(o, b));
+  const out = []; let conflitti = 0;
+  const uguali = (x, y) => x.length === y.length && x.every((v, k) => v === y[k]);
+  const pezzo = (O, A, B) => {
+    if(uguali(A, O)) out.push(...B);
+    else if(uguali(B, O)) out.push(...A);
+    else if(uguali(A, B)) out.push(...A);
+    else {
+      // stesso numero di pezzi da tutte e due le parti (modifiche "sul posto", anche vicine): uno per uno
+      if(O.length > 1 && A.length === O.length && B.length === O.length){
+        for(let k = 0; k < O.length; k++) pezzo([O[k]], [A[k]], [B[k]]);
+        return;
+      }
+      if(O.length === 1 && A.length === 1 && B.length === 1 && prof < 6){
+        const r = uniElemento(O[0], A[0], B[0], prof + 1);
+        if(r){ out.push(r.html); conflitti += r.conflitti; return; }
+      }
+      out.push(...A);
+      if(O.length === 0) out.push(...B.filter(x => !A.includes(x)));    // aggiunte di tutti e due nello stesso punto
+      else conflitti++;                                                 // stesso pezzo cambiato da tutti e due
+    }
+  };
+  let pO = 0, pA = 0, pB = 0;
+  for(let i = 0; i < o.length; i++){
+    if(!oa.has(i) || !ob.has(i)) continue;
+    const ja = oa.get(i), jb = ob.get(i);
+    if(ja < pA || jb < pB) continue;
+    pezzo(o.slice(pO, i), a.slice(pA, ja), b.slice(pB, jb));
+    out.push(o[i]); pO = i + 1; pA = ja + 1; pB = jb + 1;
+  }
+  pezzo(o.slice(pO), a.slice(pA), b.slice(pB));
+  return {pezzi: out, conflitti};
+}
+/* base null = non so da dove partivano: tengo tutto il loro più le mie righe che mancano */
+function unisciHtml(base, mio, loro){
+  if(mio === loro) return {html: loro, conflitti: 0};
+  const r = uniTre(base == null ? [] : uniPezzi(uniNodi(base)), uniPezzi(uniNodi(mio)), uniPezzi(uniNodi(loro)), 0);
+  return {html: r.pezzi.join(''), conflitti: base == null ? 0 : r.conflitti};
+}
+window.unisciHtml = unisciHtml;
+
+/* chi altro ha aperto il documento (testo) e chi sta scrivendo: proloco/presenze/<doc>/<chiave> */
+const PRES_SCADE = 75000, PRES_SCRIVE = 7000;
+function PresenzaDoc({docId, io}){
+  const [altri, setAltri] = useState([]);
+  const [, battito] = useState(0);
+  useEffect(()=>{
+    if(!HAS_FB || !fbDb || !io || !io.uid || !docId) return;
+    const chiave = io.uid + '_' + Math.random().toString(36).slice(2, 8);
+    const base = fbDb.ref(ROOT + '/presenze/' + docId), mio = base.child(chiave);
+    const ts = () => firebase.database.ServerValue.TIMESTAMP;
+    const stato = {uid: io.uid, nome: io.nome || 'Qualcuno', testo: true};
+    const scrive = !!io.scrive;
+    const scrivi = () => mio.set({...stato, ts: ts()}).catch(()=>{});
+    if(scrive){ mio.onDisconnect().remove().catch(()=>{}); scrivi(); }
+    const vivo = scrive ? setInterval(scrivi, 30000) : null;
+    let ultimoSegno = 0;
+    window.qScrivo = scrive ? () => {
+      const ora = Date.now(); if(ora - ultimoSegno < 3000) return; ultimoSegno = ora;
+      mio.update({scrive: ts(), ts: ts()}).catch(()=>{});
+    } : null;
+    let scarto = 0, dati = {};
+    const ro = fbDb.ref('.info/serverTimeOffset');
+    const cbo = ro.on('value', sn=>{ scarto = sn.val() || 0; }, ()=>{});
+    const aggiorna = () => {
+      const ora = Date.now() + scarto;
+      const visti = {};
+      Object.keys(dati).forEach(k=>{
+        const x = dati[k];
+        if(k === chiave || !x || !x.uid || x.uid === io.uid || ora - (Number(x.ts) || 0) > PRES_SCADE) return;
+        const sc = ora - (Number(x.scrive) || 0) < PRES_SCRIVE;
+        visti[x.uid] = {uid: x.uid, nome: x.nome || 'Qualcuno', scrive: sc || !!(visti[x.uid] && visti[x.uid].scrive)};
+      });
+      setAltri(Object.values(visti));
+    };
+    const cb = base.on('value', sn=>{ dati = sn.val() || {}; aggiorna(); }, ()=>{});
+    const giro = setInterval(()=>{ aggiorna(); battito(x=>x+1); }, 2500);
+    return ()=>{
+      clearInterval(vivo); clearInterval(giro); base.off('value', cb); ro.off('value', cbo);
+      if(window.qScrivo) window.qScrivo = null;
+      if(scrive){ mio.onDisconnect().cancel().catch(()=>{}); mio.remove().catch(()=>{}); }
+      setAltri([]);
+    };
+  },[docId, io && io.uid, io && io.scrive]);
+  if(!altri.length) return null;
+  return (
+    <div className="presenti" title="Chi ha aperto questo documento adesso: quello che scrive compare qui da solo">
+      <span>Qui con te:</span>
+      {altri.map(a=>(
+        <span className="p-n" key={a.uid}><i style={{background: xlColoreDi(a.uid)}}></i>{a.nome}{a.scrive && <em>sta scrivendo</em>}</span>
+      ))}
+    </div>
+  );
+}
+
 function RichText({value, onChange, placeholder, docKey, ro}){
   const ref = useRef(null);
   /* ═══ a quale foglio appartiene quello che c'è nell'editor ═══
@@ -2723,8 +2871,67 @@ function RichText({value, onChange, placeholder, docKey, ro}){
       .replace(/ class="cella-attiva"/g, '')
       .replace(/(class="[^"]*?)\s*cella-(?:sel|attiva)/g, '$1');
     registra(html, subito === true);
+    emessi.current.push(html); if(emessi.current.length > 40) emessi.current.shift();
     avvisa(html);
   };
+  /* ═══ testo cambiato da un altro (o unito al mio): lo metto a video senza far saltare cursore e pagina ═══
+     Quello che ho scritto io torna indietro dal salvataggio: lo riconosco e non lo rimetto.
+     Il cursore resta nel suo paragrafo anche se l'altro ha scritto sopra. L'app lo chiama SUBITO quando arriva
+     il testo (window.__rtApplica), così un tasto premuto in quell'istante non lavora sulla versione vecchia. */
+  const emessi = useRef([]);
+  const SEL_RIGHE_EST = 'p,li,h1,h2,h3,h4,h5,h6,td,th,.grp-t,pre';
+  const applicaEsterno = (v) => {
+    const el = ref.current;
+    if(!el || v == null || v === el.innerHTML) return;
+    const sel = window.getSelection();
+    let cur = null;
+    if(sel && sel.rangeCount && el.contains(sel.anchorNode)){
+      try{
+        const righe = Array.from(el.querySelectorAll(SEL_RIGHE_EST));
+        const n0 = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+        const riga = n0 && n0.closest ? n0.closest(SEL_RIGHE_EST) : null;
+        const r = document.createRange();
+        if(riga && el.contains(riga)){ r.selectNodeContents(riga); r.setEnd(sel.anchorNode, sel.anchorOffset);
+          cur = {testo: riga.textContent, i: righe.indexOf(riga), off: r.toString().length}; }
+        else { r.selectNodeContents(el); r.setEnd(sel.anchorNode, sel.anchorOffset); cur = {tot: r.toString().length}; }
+      }catch(e){ cur = null; }
+    }
+    const col = el.closest('.col-doc'); const sc = col ? col.scrollTop : null;
+    el.innerHTML = v;
+    emessi.current = [v];
+    const metti = (cont, off) => {
+      const w = document.createTreeWalker(cont, NodeFilter.SHOW_TEXT); let n, resto = off;
+      while((n = w.nextNode())){ if(resto <= n.textContent.length){ const r = document.createRange(); r.setStart(n, resto); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); return true; } resto -= n.textContent.length; }
+      const r = document.createRange(); r.selectNodeContents(cont); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); return true;
+    };
+    if(cur){
+      try{
+        if(cur.testo != null){
+          const righe = Array.from(el.querySelectorAll(SEL_RIGHE_EST));
+          const uguali = righe.map((x, k)=>[x, k]).filter(([x])=>x.textContent === cur.testo);
+          let dove = null;
+          if(uguali.length) dove = uguali.sort((a, b)=>Math.abs(a[1] - cur.i) - Math.abs(b[1] - cur.i))[0][0];
+          else if(righe.length) dove = righe[Math.min(Math.max(cur.i, 0), righe.length - 1)];
+          if(dove) metti(dove, Math.min(cur.off, dove.textContent.length));
+        } else metti(el, cur.tot);
+      }catch(e){}
+    }
+    if(col && sc != null) col.scrollTop = sc;
+    try{ registra(v, true); }catch(e){}
+  };
+  useEffect(()=>{
+    const reg = window.__rtApplica = window.__rtApplica || {};
+    const f = (html) => { if(docNelDom.current === docKey) applicaEsterno(html); };
+    reg[docKey] = f;
+    return ()=>{ if(reg[docKey] === f) delete reg[docKey]; };
+  }, [docKey]);
+  useEffect(()=>{
+    const el = ref.current;
+    if(!el || docNelDom.current !== docKey) return;
+    const v = value || '';
+    if(emessi.current.includes(v) || v === el.innerHTML) return;
+    applicaEsterno(v);
+  }, [value]);
   const STILE_CMD = {
     bold: {fontWeight:'bold'}, italic: {fontStyle:'italic'}, underline: {textDecoration:'underline'}
   };
@@ -11363,6 +11570,26 @@ function App(){
     return fbAuth.onAuthStateChanged(u=>setUser(u||null));
   },[]);
 
+  /* ═══ scrivere in due: ogni testo salvato porta la sua versione (corpoRev) e le ultime da cui viene (corpoStoria).
+     Quando arriva un testo che non è costruito su quello che ho io (o ho modifiche non ancora salvate), lo unisco. ═══ */
+  const corpoNoto = useRef({});                 // id → {rev, html, storia}: l'ultima versione del testo che conosco
+  const versioniCorpo = useRef(new Map());      // rev → html (le ultime viste)
+  const mieRev = useRef(new Set());             // versioni scritte da me
+  const riconciliaRef = useRef(null);
+  const conflittiVisti = useRef(new Set());
+  const [avvisoUnione,setAvvisoUnione] = useState(null);   // {id, nome}
+  const ricordaVersione = (rev, html) => {
+    if(!rev) return; const m = versioniCorpo.current; m.delete(rev); m.set(rev, html || '');
+    while(m.size > 80) m.delete(m.keys().next().value);
+  };
+  const arrivoDocumenti = (v) => {            // passa i documenti arrivati dal server per l'unione del testo
+    const f = riconciliaRef.current; if(!f) return v;
+    const n = {...v}, daSalvare = [];
+    Object.keys(n).forEach(id=>{ const r = f(id, n[id]); if(r && r.salva){ n[id] = r.doc; daSalvare.push([id, r.doc]); } });
+    if(daSalvare.length) setTimeout(()=>daSalvare.forEach(([id, d])=>saveDoc(id, d, true)), 0);
+    return n;
+  };
+
   /* caricamento dati */
   useEffect(()=>{
     if(HAS_FB){
@@ -11376,7 +11603,7 @@ function App(){
       const rs = fbDb.ref(ROOT+'/sezioni');
       const rd = fbDb.ref(ROOT+'/documenti');
       const a = rs.on('value', s=>{ arrivati.s = true; const v = s.val()||{}; offline.set('sezioni', v); setSezioni(coda.sopra('sezioni', v)); setPronto(true); }, ()=>{});
-      const b = rd.on('value', s=>{ arrivati.d = true; const v = s.val()||{}; offline.set('documenti', v); setDocumenti(coda.sopra('documenti', v)); }, ()=>{});
+      const b = rd.on('value', s=>{ arrivati.d = true; const v = s.val()||{}; offline.set('documenti', v); setDocumenti(arrivoDocumenti(coda.sopra('documenti', v))); }, ()=>{});
       return ()=>{ vivo = false; rs.off('value',a); rd.off('value',b); };
     } else {
       setSezioni(local.get(ROOT+':sezioni')||{});
@@ -11392,7 +11619,7 @@ function App(){
     const offs = chiaveOspite.split(',').map(id=>{
       const r = fbDb.ref(ROOT + '/documenti/' + id);
       const via = () => setDocumenti(p=>{ if(!p[id]) return p; const n = {...p}; delete n[id]; return n; });
-      const cb = r.on('value', sn=>{ const v = sn.val(); if(v) setDocumenti(p=>({...p, [id]:v})); else via(); }, via);
+      const cb = r.on('value', sn=>{ const v = sn.val(); if(v){ const x = arrivoDocumenti({[id]: v}); setDocumenti(p=>({...p, [id]: x[id]})); } else via(); }, via);
       return ()=>r.off('value', cb);
     });
     return ()=>offs.forEach(f=>f());
@@ -11462,10 +11689,23 @@ function App(){
     salvaCopia();
   };
 
-  const saveDoc = useCallback((id,obj)=>{
+  const saveDoc = useCallback((id,obj,nuovaVersione)=>{
     const og = ospiteRef.current;                   // ospite: scrive solo nei documenti condivisi con "modifica", e non li elimina
     if(!scriveRef.current && !(og && obj && og[id] && og[id].permesso === 'modifica')) return;   // sola lettura: non si scrive niente
     if(obj && nomeRef.current) obj = {...obj, modDa: nomeRef.current};   // chi ha fatto l'ultima modifica
+    // testo cambiato: nuova versione, con le precedenti da cui viene (serve per unire se scrive anche un altro)
+    if(obj && HAS_FB){
+      const prima = documentiRef.current && documentiRef.current[id];
+      if(nuovaVersione || !prima || (obj.corpo || '') !== (prima.corpo || '')){
+        const noto = corpoNoto.current[id];
+        const prec = (noto && noto.rev) || obj.corpoRev || null;
+        const storia = [prec, ...((noto && noto.storia) || obj.corpoStoria || [])].filter(Boolean).filter((x,i,a)=>a.indexOf(x) === i).slice(0, 12);
+        const rev = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        obj = {...obj, corpoRev: rev, corpoStoria: storia};
+        corpoNoto.current[id] = {rev, html: obj.corpo || '', storia};
+        ricordaVersione(rev, obj.corpo || ''); mieRev.current.add(rev);
+      }
+    }
     setDocumenti(p=>{
       const prima = p[id];
       // se il documento si accorcia molto o viene eliminato, conservo com'era
@@ -11826,9 +12066,51 @@ function App(){
     if(!d || d.corpo === p.html) return;       // foglio sparito o niente di nuovo
     saveDoc(p.id, {...d, corpo:p.html, aggiornato: nowISO()});
   };
+  /* testo arrivato dal server: lo confronto con quello che conosco (e con quello che sto scrivendo) */
+  riconciliaRef.current = (id, inc) => {
+    if(!inc || typeof inc !== 'object') return null;
+    const noto = corpoNoto.current[id];
+    const loro = inc.corpo || '', ir = inc.corpoRev || null, iStoria = Array.isArray(inc.corpoStoria) ? inc.corpoStoria : [];
+    const p = corpoInAttesa.current, pend = (p && p.id === id) ? p.html : null;
+    ricordaVersione(ir, loro);
+    const aVideo = (html) => { const f = window.__rtApplica && window.__rtApplica[id]; if(f) try{ f(html); }catch(e){} };
+    // l'altro ha unito e il paragrafo cambiato da tutti e due è rimasto nella sua versione: lo dico anche a me
+    const cf = inc.corpoConflitto;
+    if(cf && cf.con && cf.con === nomeRef.current && cf.t && !conflittiVisti.current.has(cf.t) && Math.abs(Date.now() - cf.t) < 120000){
+      conflittiVisti.current.add(cf.t); setAvvisoUnione({id, nome: cf.da || 'Qualcuno'});
+    }
+    if(!noto){ corpoNoto.current[id] = {rev: ir, html: loro, storia: iStoria}; return null; }
+    if(ir === noto.rev){ if(pend == null){ noto.html = loro; aVideo(loro); } return null; }       // stessa versione (cambiato altro)
+    const discende = !noto.rev || iStoria.includes(noto.rev);                   // costruita sopra la mia
+    const vecchia = !!ir && (noto.storia || []).includes(ir);                    // una versione superata rimessa da qualcuno
+    const mio = pend != null ? pend : noto.html;
+    const prima = noto;
+    corpoNoto.current[id] = {rev: ir, html: loro, storia: iStoria};
+    if(discende && pend == null){ aVideo(loro); return null; }                   // il caso normale: l'altro ha scritto, io no
+    if(!discende && !vecchia && pend == null && !mieRev.current.has(prima.rev)){ aVideo(loro); return null; }   // non è roba mia da difendere
+    let base;
+    if(discende) base = prima.html;
+    else if(vecchia) base = loro;
+    else {
+      const comune = iStoria.find(r => r === prima.rev || (prima.storia || []).includes(r));
+      base = comune ? (comune === prima.rev ? prima.html : (versioniCorpo.current.has(comune) ? versioniCorpo.current.get(comune) : null)) : null;
+    }
+    const u = unisciHtml(base, mio, loro);
+    if(pend != null){ clearTimeout(bodyTimer.current); corpoInAttesa.current = null; }
+    aVideo(u.html);
+    if(u.html === loro) return null;
+    if(u.conflitti){
+      try{ archivia({...inc, salvataPer: 'unione'}); }catch(e){}
+      setAvvisoUnione({id, nome: inc.modDa || 'Qualcuno'});
+    }
+    const doc2 = {...inc, corpo: u.html};
+    if(u.conflitti){ const tt = Date.now(); conflittiVisti.current.add(tt); doc2.corpoConflitto = {t: tt, da: nomeRef.current || '', con: inc.modDa || ''}; }
+    return {doc: doc2, salva: true};
+  };
   const onBody = (html, idDoc) => {
     const id = idDoc || (doc && doc.id);
     if(!id) return;
+    if(window.qScrivo) window.qScrivo();
     if(corpoInAttesa.current && corpoInAttesa.current.id !== id) salvaCorpo();   // mai mischiare due fogli
     corpoInAttesa.current = {id, html};
     clearTimeout(bodyTimer.current);
@@ -12240,6 +12522,17 @@ function App(){
           )}
           <input className="title-in" value={doc.titolo} placeholder="Titolo del documento"
             onChange={e=>patchDoc({titolo:e.target.value})}/>
+          {HAS_FB && user && doc.tipo !== 'excel' && <PresenzaDoc docId={doc.id}
+            io={{uid: user.uid, nome: (profilo && profilo.nome) || (user.email || '').split('@')[0], scrive: puoScrivere}}/>}
+          {avvisoUnione && avvisoUnione.id === doc.id && (
+            <div className="banner-doc unione">
+              <span>✋ Tu e <b>{avvisoUnione.nome}</b> avete cambiato lo stesso paragrafo nello stesso momento: nel testo ne è rimasta una
+                versione, l'altra è in <b>Versioni precedenti</b>. Tutte le altre modifiche sono già unite.</span>
+              <span className="spacer"></span>
+              <button className="btn sm" onClick={()=>setModalStorico(true)}>Versioni precedenti</button>
+              <button className="btn sm ghost" onClick={()=>setAvvisoUnione(null)}>Ok</button>
+            </div>
+          )}
           {doc.modDa && <div className="mod-da">Ultima modifica: {doc.modDa}{doc.aggiornato ? ' · ' + new Date(doc.aggiornato).toLocaleString('it-IT', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : ''}</div>}
 
           <div className="meta-grid">
