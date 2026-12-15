@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "15 dic 2026 · Lezione: ascolto, trascrizione, registrazione audio e appunti di Claude";
+window.APP_VER = "15 dic 2026 (2) · Lezione: ascolto, trascrizione, registrazione audio e appunti di Claude";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -10066,7 +10066,7 @@ function lezErrore(e){
   if(s === 400) return 'Richiesta rifiutata' + (e.message ? ': ' + e.message : '') + '. Se parla di credito, ricarica il saldo nella console di Anthropic.';
   return 'Non sono riuscito a scrivere gli appunti' + (e && e.message ? ' (' + e.message + ')' : '') + '.';
 }
-async function copiaTesto(t){
+async function lezCopiaTesto(t){
   try{ await navigator.clipboard.writeText(t); return true; }catch(e){
     try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0';
       document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(err){ return false; }
@@ -10664,11 +10664,11 @@ function LezionePanel({doc, onSalva, onInserisci}){
   const [copiato, setCopiato] = useState('');
   const copiaSelezione = async () => {
     const t = [...selez].sort((a, b) => a - b).map(i => L.current.segs[i]).filter(Boolean).map(g => g.text).join('\n');
-    const ok = await copiaTesto(t);
+    const ok = await lezCopiaTesto(t);
     setCopiato(ok ? 'Copiato ✓' : 'Copia non riuscita'); setTimeout(() => setCopiato(''), 2500);
   };
   const copiaTrascrizione = async () => {
-    const ok = await copiaTesto(L.current.segs.map(lezRiga).join('\n'));
+    const ok = await lezCopiaTesto(L.current.segs.map(lezRiga).join('\n'));
     setStato(ok ? 'Trascrizione copiata.' : 'Copia non riuscita.');
   };
   /* cronometro a zero quando non c'è niente di trascritto né registrato */
@@ -10683,7 +10683,7 @@ function LezionePanel({doc, onSalva, onInserisci}){
     setStato('Appunti messi nel documento, qui sotto: puoi modificarli come vuoi.');
   };
   const copiaPerClaude = async () => {
-    const ok = await copiaTesto(lezPromptManuale(rif.current.ctx, L.current.segs));
+    const ok = await lezCopiaTesto(lezPromptManuale(rif.current.ctx, L.current.segs));
     setStato(ok ? 'Copiato: incollalo in una chat con Claude, poi incolla la risposta negli appunti qui sotto.' : 'Copia non riuscita.');
   };
   const salvaImpost = () => {
