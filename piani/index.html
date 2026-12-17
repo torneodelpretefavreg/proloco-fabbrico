@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "16 dic 2026 · scrivere in due: il testo si aggiorna dal vivo, «sta scrivendo», niente sovrascritture";
+window.APP_VER = "17 dic 2026 · fogli Excel: zoom con due dita, col pizzico del trackpad o Ctrl/Cmd + rotella";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -7750,6 +7750,10 @@ const caricaFortune = () => {
     fetch(FS_BASE + 'index.umd.min.js').then(r=>{ if(!r.ok) throw new Error('http'); return r.text(); }).then(t=>{
       t = t.split('fontarray:["Times New Roman","Arial"').join('fontarray:["Arial","Times New Roman"')
            .split('fontjson:{"times new roman":0,arial:1').join('fontjson:{"times new roman":1,arial:0');
+      // zoom del foglio con le dita / il trackpad: espongo window.__fsZoom = {ora, metti(valore)} dal comando zoom della libreria
+      t = t.split('return l.default.createElement("aside",{title:"Zoom settings"').join(
+        'window.__fsZoom={ora:t.zoomRatio||1,metti:function(z){z=Math.max(.3,Math.min(3,Math.round(z*100)/100));n(function(c){var a=Ji(c,c.currentSheetId);null!=a&&(c.luckysheetfile[a].zoomRatio=z,c.zoomRatio=z)},{noHistory:!0})}};' +
+        'return l.default.createElement("aside",{title:"Zoom settings"');
       metti(URL.createObjectURL(new Blob([t], {type:'text/javascript'})));
     }).catch(()=>metti(FS_BASE + 'index.umd.min.js'));
   });
@@ -8069,6 +8073,48 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
     area.addEventListener('dblclick', su, true);
     return ()=>area.removeEventListener('dblclick', su, true);
   },[]);
+
+  /* ═══ zoom del foglio: due dita sul telefono, pizzico sul trackpad, Ctrl/Cmd + rotella ═══
+     Cambia solo lo zoom del foglio (come i tasti − / + in basso), non quello della pagina. */
+  useEffect(()=>{
+    const area = areaRef.current; if(!area || !lib) return;
+    const zz = () => window.__fsZoom;
+    let voluto = null, raf = 0, fineT = 0;
+    const ora = () => voluto != null ? voluto : ((zz() && zz().ora) || 1);
+    const metti = (v) => {
+      if(!zz()) return;
+      voluto = Math.max(0.3, Math.min(3, v));
+      if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; const f = zz(); if(f && voluto != null) f.metti(voluto); });
+      clearTimeout(fineT); fineT = setTimeout(()=>{ voluto = null; }, 400);
+    };
+    const ferma = (e) => { e.preventDefault(); e.stopPropagation(); };
+    // trackpad (Chrome, Firefox, Safari recenti mandano il pizzico come rotella con Ctrl) e Ctrl/Cmd + rotella del mouse
+    const ruota = (e) => { if(!(e.ctrlKey || e.metaKey) || !zz()) return; ferma(e);
+      const dy = Math.max(-25, Math.min(25, e.deltaY * (e.deltaMode === 1 ? 16 : 1)));   // uno scatto di rotella = circa +25%
+      metti(ora() * Math.exp(-dy * 0.01)); };
+    // Safari su Mac e iPhone: gesto di pizzico
+    let g0 = null, t0 = null;
+    const gInizio = (e) => { if(!zz()) return; e.preventDefault(); g0 = t0 ? null : ora(); };
+    const gCambio = (e) => { e.preventDefault(); if(g0 != null && !t0) metti(g0 * e.scale); };
+    const gFine = (e) => { e.preventDefault(); g0 = null; };
+    // telefono: due dita
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const tInizio = (e) => { if(e.touches.length === 2 && zz()){ g0 = null; t0 = {d: dist(e.touches) || 1, z: ora()}; ferma(e); } };
+    const tMuovi = (e) => { if(t0 && e.touches.length === 2){ ferma(e); metti(t0.z * dist(e.touches) / t0.d); } };
+    const tFine = (e) => { if(t0){ if(e.touches.length < 2) t0 = null; ferma(e); } };
+    const op = {passive: false, capture: true};
+    area.addEventListener('wheel', ruota, op);
+    area.addEventListener('gesturestart', gInizio, op); area.addEventListener('gesturechange', gCambio, op); area.addEventListener('gestureend', gFine, op);
+    area.addEventListener('touchstart', tInizio, op); area.addEventListener('touchmove', tMuovi, op);
+    area.addEventListener('touchend', tFine, op); area.addEventListener('touchcancel', tFine, op);
+    return ()=>{
+      cancelAnimationFrame(raf); clearTimeout(fineT);
+      area.removeEventListener('wheel', ruota, op);
+      area.removeEventListener('gesturestart', gInizio, op); area.removeEventListener('gesturechange', gCambio, op); area.removeEventListener('gestureend', gFine, op);
+      area.removeEventListener('touchstart', tInizio, op); area.removeEventListener('touchmove', tMuovi, op);
+      area.removeEventListener('touchend', tFine, op); area.removeEventListener('touchcancel', tFine, op);
+    };
+  },[lib]);
 
   /* presenza: scrivo dove sono, leggo dove sono gli altri */
   useEffect(()=>{
