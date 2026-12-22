@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (9) · Excel: esporta solo i fogli che scegli, in Excel (.xlsx), PDF o Word";
+window.APP_VER = "22 dic 2026 (10) · Excel: il testo lungo continua nelle celle vuote accanto, come in Excel";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -7832,6 +7832,11 @@ const caricaFortune = () => {
       // scegliere le celle da programma (es. dopo "Media"): React a volte ripete l'operazione e la libreria modificava la selezione
       // già "congelata" → pagina bianca. Le passo ogni volta una copia nuova
       t = t.split('return t(function(t){return xo.setSelection(t,e,a)})').join('return t(function(t){return xo.setSelection(t,JSON.parse(JSON.stringify(e)),a)})');
+      // testo più lungo della colonna: come in Excel continua nelle celle vuote accanto (la libreria lo faceva solo con
+      // "Testo: estendi" impostato a mano; ora è il comportamento normale, i numeri restano nella loro cella)
+      t = t.split('x.isNil(d.mc)&&"1"===d.tb)').join('x.isNil(d.mc)&&("1"===d.tb||null==d.tb&&!(d.ct&&"n"===d.ct.t)))')
+           .split('"1"===(null==N?void 0:N.tb)&&Y.colIn').join('null!=N&&("1"===N.tb||null==N.tb&&!(N.ct&&"n"===N.ct.t))&&Y.colIn')
+           .split('value:"wrap"}],se=me[0];').join('value:"wrap"}],se=me[1];');
       XL_TRADUZIONI.forEach(([da, a])=>{ t = t.split(da).join(a); });
       // zoom del foglio con le dita / il trackpad: espongo window.__fsZoom = {ora, metti(valore)} dal comando zoom della libreria
       t = t.split('return l.default.createElement("aside",{title:"Zoom settings"').join(
