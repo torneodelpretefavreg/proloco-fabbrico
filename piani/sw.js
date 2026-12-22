@@ -1,7 +1,7 @@
 /* Service worker — Pro Loco Fabbrico · Piani
    Tiene sul telefono la pagina e le librerie, così l'app si apre anche senza rete.
    I dati non passano di qui: li tiene l'app (copia locale + coda delle modifiche). */
-const CACHE = "piani-v2";
+const CACHE = "piani-v3";
 const PAGINA = "./index.html";
 const SCOCCA = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const LIBRERIE = [

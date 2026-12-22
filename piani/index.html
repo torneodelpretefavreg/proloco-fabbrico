@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (5) · fogli Excel: griglia e zoom funzionano anche dove il telefono teneva una vecchia copia della libreria";
+window.APP_VER = "22 dic 2026 (6) · Excel: formule collegate tra fogli che si aggiornano, CONFRONTA/SOMMA.SE come Excel";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -7782,6 +7782,47 @@ const caricaFortune = () => {
       // le passo direttamente la funzione
       t = t.split('e.hooks.afterActivateSheet&&setTimeout(function(){var a,n;null===(a=(n=e.hooks).afterActivateSheet)||void 0===a||a.call(n,t)})')
            .join('(function(f){f&&setTimeout(function(){f(t)})})(e.hooks.afterActivateSheet)');
+      // quando la libreria ricostruisce l'elenco di chi dipende da chi, legge le formule di tutti i fogli dalla tabella
+      // del foglio aperto: così le formule che puntano ad altri fogli (es. Scenari ← Ipotesi) non si aggiornavano.
+      // Le faccio leggere ognuna dal proprio foglio
+      t = t.split('e.formulaCache.formulaCellInfoMap={},hn(e,c,l))').join('e.formulaCache.formulaCellInfoMap={},hn(e,c))');
+      // all'apertura la libreria legge le formule foglio per foglio, quando i fogli successivi non sono ancora pronti: i collegamenti
+      // verso un foglio che viene dopo (es. Scenari → Ipotesi) andavano persi. Prima preparo tutti i fogli, poi leggo le formule
+      // le formule con INDEX(…) venivano trattate come INDIRETTO/SCARTO e restavano senza collegamenti (non si aggiornavano):
+      // INDEX con intervalli scritti si legge come le altre
+      t = t.split('||i.indexOf("INDEX(")>-1,u=[]').join(',u=[]');
+      // calcoli come in Excel: cella vuota = 0 nei conti e "" nei confronti, VERO/FALSO = 1/0, testo confrontato senza maiuscole
+      t = t.split('function q(e){var t;return"number"==typeof e?t=e:"string"==typeof e&&(t=e.indexOf(".")>-1?parseFloat(e):parseInt(e,10)),t}')
+           .join('function q(e){var t;return"number"==typeof e?t=e:"string"==typeof e?t=""===e?0:e.indexOf(".")>-1?parseFloat(e):parseInt(e,10):null==e?t=0:"boolean"==typeof e&&(t=e?1:0),t}');
+      const XV = 'window.__xlV=window.__xlV||function(e,t){return null==e||""===e&&"number"==typeof t?"string"==typeof t?"":"boolean"==typeof t?!1:0:e};';
+      t = t.split('function B(e,t){return e===t}').join('function B(e,t){' + XV + 'var a=__xlV(e,t),n=__xlV(t,e);return"string"==typeof a&&"string"==typeof n?a.toLowerCase()===n.toLowerCase():a===n}')
+           .split('function xe(e,t){return e!==t}').join('function xe(e,t){' + XV + 'var a=__xlV(e,t),n=__xlV(t,e);return"string"==typeof a&&"string"==typeof n?a.toLowerCase()!==n.toLowerCase():a!==n}')
+           .split('function fe(e,t){return e>t}').join('function fe(e,t){' + XV + 'return __xlV(e,t)>__xlV(t,e)}')
+           .split('function he(e,t){return e>=t}').join('function he(e,t){' + XV + 'return __xlV(e,t)>=__xlV(t,e)}')
+           .split('function ge(e,t){return t>e}').join('function ge(e,t){' + XV + 'return __xlV(t,e)>__xlV(e,t)}')
+           .split('function ve(e,t){return t>=e}').join('function ve(e,t){' + XV + 'return __xlV(t,e)>=__xlV(e,t)}');
+      t = t.split('l=M(e,r,n);hn(e,r.calcChain,l||void 0)})}').join('l=M(e,r,n)}),n.forEach(function(t){var r=e.luckysheetfile[Ji(e,t.id)];r&&hn(e,r.calcChain)})}');
+      // CONFRONTA (MATCH) esatto: la libreria cercava il testo "dentro" le celle e lo leggeva come espressione regolare, così
+      // "Gin" trovava "Gin base…", le parentesi rompevano la ricerca e una cella vuota/numerica dava #ERROR!. Ora fa come Excel
+      // (uguale, senza maiuscole, con i jolly * ? e ~)
+      window.__xlConfronta = window.__xlConfronta || function(p, s){
+        if(s == null || typeof s === 'object') return false;
+        s = String(s); p = String(p);
+        if(!/[*?~]/.test(p)) return p.toLowerCase() === s.toLowerCase();
+        let x = '';
+        for(let i = 0; i < p.length; i++){ const ch = p[i];
+          if(ch === '~' && i + 1 < p.length){ x += p[++i].replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
+          else if(ch === '*') x += '[\\s\\S]*'; else if(ch === '?') x += '[\\s\\S]';
+          else x += ch.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
+        try { return new RegExp('^' + x + '$', 'i').test(s); } catch(err){ return false; }
+      };
+      t = t.split('if(e=e.replace(/\\?/g,"."),t[l].toLowerCase().match(e.toLowerCase()))return l+1').join('if(window.__xlConfronta(e,t[l]))return l+1');
+      // SOMMA.SE: come Excel salta celle vuote e testo nell'intervallo da sommare (prima il totale diventava #VALORE!)
+      t = t.split('if(r)n+=o;else{var c=[Q.createToken(o,Q.TOKEN_TYPE_LITERAL)].concat(l);n+=Q.compute(c)?u:0}')
+           .join('if(r)n+="number"==typeof u?u:0;else{var c=[Q.createToken(o,Q.TOKEN_TYPE_LITERAL)].concat(l);n+=Q.compute(c)&&"number"==typeof u?u:0}');
+      // scegliere le celle da programma (es. dopo "Media"): React a volte ripete l'operazione e la libreria modificava la selezione
+      // già "congelata" → pagina bianca. Le passo ogni volta una copia nuova
+      t = t.split('return t(function(t){return xo.setSelection(t,e,a)})').join('return t(function(t){return xo.setSelection(t,JSON.parse(JSON.stringify(e)),a)})');
       XL_TRADUZIONI.forEach(([da, a])=>{ t = t.split(da).join(a); });
       // zoom del foglio con le dita / il trackpad: espongo window.__fsZoom = {ora, metti(valore)} dal comando zoom della libreria
       t = t.split('return l.default.createElement("aside",{title:"Zoom settings"').join(
