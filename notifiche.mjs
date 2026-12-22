@@ -42,7 +42,10 @@ const tutti = async (c) => (await db.collection(c).get()).docs.map(d => ({ id: d
 async function main() {
   const { oggi, ora, giorno } = adessoRoma();
   const inizioGiro = new Date().toISOString(); // le novità successive le vedrà il giro dopo
-  const [utenti, attivita, tokens, settings] = await Promise.all([tutti("utenti"), tutti("attivita"), tutti("pushTokens"), tutti("pushSettings")]);
+  const [utenti, attivita, tokens, settings, bu] = await Promise.all([tutti("utenti"), tutti("attivita"), tutti("pushTokens"), tutti("pushSettings"), tutti("bu")]);
+  // BU spente (es. la Vigilia dopo la festa): niente scadenze né riepiloghi per le loro attività
+  const buSpente = new Set(bu.filter(b => b.spenta).map(b => b.id));
+  const accesa = (a) => !(a.buId && buSpente.has(a.buId));
   const statoRef = db.collection("config").doc("notifiche");
   const stato = (await statoRef.get()).data() || {};
 
@@ -126,10 +129,10 @@ async function main() {
   if (giro) {
     for (const u of attivi) {
       const p = prefDi(u.id);
-      const mie = attivita.filter(a => (a.responsabili || []).includes(u.id) && !fatta(a) && !(a.completamenti && a.completamenti[u.id]));
+      const mie = attivita.filter(a => accesa(a) && (a.responsabili || []).includes(u.id) && !fatta(a) && !(a.completamenti && a.completamenti[u.id]));
       // sotto-attività affidate a lui, ancora aperte, di attività non approvate
       const subMie = [];
-      attivita.forEach(a => { if (!fatta(a)) (a.sottoattivita || []).forEach(s => { if (s && s.resp === u.id && !s.done) subMie.push({ a, s, fine: s.scadenza || fineDi(a) }); }); });
+      attivita.forEach(a => { if (!fatta(a) && accesa(a)) (a.sottoattivita || []).forEach(s => { if (s && s.resp === u.id && !s.done) subMie.push({ a, s, fine: s.scadenza || fineDi(a) }); }); });
       if (p.scadenze !== false) {
         for (const a of mie) {
           const g = giorniTra(oggi, fineDi(a));
@@ -154,7 +157,7 @@ async function main() {
       if (vuoleRiepilogo) {
         const ritardo = mie.filter(a => fineDi(a) < oggi);
         const daApprovare = admins.includes(u.id)
-          ? attivita.filter(a => !fatta(a) && (a.responsabili || []).length && a.responsabili.every(id => a.completamenti && a.completamenti[id]))
+          ? attivita.filter(a => accesa(a) && !fatta(a) && (a.responsabili || []).length && a.responsabili.every(id => a.completamenti && a.completamenti[id]))
           : [];
         if (mie.length || daApprovare.length || subMie.length) {
           const parti = [];
