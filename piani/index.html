@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (3) · fogli Excel: ▦ Griglia per togliere o rimettere la griglia del foglio";
+window.APP_VER = "22 dic 2026 (4) · fogli Excel: nastro come in Excel (Home, Inserisci, Formule, Dati, Visualizza), formule in italiano, numeri con la virgola";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -915,6 +915,23 @@ body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
 .chi-sono{font-size:11.5px;color:var(--ink-soft);padding:8px 12px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chi-sono b{font-weight:600}
 
+/* nastro dei fogli, come in Excel: schede sopra la barra degli strumenti */
+.xl-schede{display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line-soft);background:#fff;overflow-x:auto;white-space:nowrap;flex-shrink:0}
+.xl-schede .sc{border:0;background:none;font:inherit;font-size:13px;color:var(--ink-soft);padding:8px 12px 7px;border-bottom:2px solid transparent;cursor:pointer}
+.xl-schede .sc:hover{color:var(--ink)}
+.xl-schede .sc.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.xl-schede .sep{width:1px;height:20px;background:var(--line-soft);margin:0 8px}
+.xl-schede .az{border:1px solid var(--line-soft);background:#fff;border-radius:6px;font:inherit;font-size:12.5px;padding:4px 9px;margin:4px 2px;cursor:pointer;color:var(--ink)}
+.xl-schede .az:hover{background:var(--accent-soft);border-color:#b9d3ea}
+.xl-schede .az b{font-weight:600;margin-right:3px}
+.xl-formule .modal{max-width:820px}
+.xl-formule .cerca{width:100%;margin:4px 0 8px}
+.xl-formule .el{max-height:58vh;overflow:auto}
+.xl-formule .fx{display:grid;grid-template-columns:170px 1fr auto;gap:4px 14px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
+.xl-formule .fx .n b{display:block;font-size:13.5px}
+.xl-formule .fx .n small{color:var(--muted)}
+.xl-formule .fx code{font-size:12px;background:#f3f5f8;border-radius:4px;padding:1px 5px;color:#2b3440}
+.xl-formule h4{margin:14px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 /* scorciatoie da tastiera dei fogli */
 .xl-tasti .modal{max-width:760px}
 .xl-tasti .gruppi{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 26px;max-height:62vh;overflow:auto;margin-top:6px}
@@ -7763,6 +7780,7 @@ const caricaFortune = () => {
       // le passo direttamente la funzione
       t = t.split('e.hooks.afterActivateSheet&&setTimeout(function(){var a,n;null===(a=(n=e.hooks).afterActivateSheet)||void 0===a||a.call(n,t)})')
            .join('(function(f){f&&setTimeout(function(){f(t)})})(e.hooks.afterActivateSheet)');
+      XL_TRADUZIONI.forEach(([da, a])=>{ t = t.split(da).join(a); });
       // zoom del foglio con le dita / il trackpad: espongo window.__fsZoom = {ora, metti(valore)} dal comando zoom della libreria
       t = t.split('return l.default.createElement("aside",{title:"Zoom settings"').join(
         'window.__fsZoom={ora:t.zoomRatio||1,metti:function(z){z=Math.max(.3,Math.min(3,Math.round(z*100)/100));n(function(c){var a=Ji(c,c.currentSheetId);null!=a&&(c.luckysheetfile[a].zoomRatio=z,c.zoomRatio=z)},{noHistory:!0})},' +
@@ -7796,6 +7814,140 @@ const XL_TASTI = [
     ['Ctrl + C / X / V', 'copia / taglia / incolla'], ['Ctrl + Z', 'annulla'], ['Ctrl + Y', 'ripeti'],
     ['Ctrl + F', 'cerca'], ['Ctrl + H', 'sostituisci'], ['Ctrl + S', 'si salva da solo'], ['Ctrl + Maiusc + G', 'mostra / nascondi la griglia'], ['Ctrl + /', 'questo elenco']]],
 ];
+/* il nastro: ogni scheda mostra i suoi comandi della barra (come Home / Inserisci / Formule / Dati / Visualizza di Excel) */
+const XL_SCHEDE = [
+  ['home', 'Home', ['undo', 'redo', '|', 'format-painter', 'clear-format', '|', 'font', '|', 'font-size', '|', 'bold', 'italic', 'underline', 'strike-through', '|',
+    'font-color', 'background', 'border', '|', 'horizontal-align', 'vertical-align', 'text-wrap', 'text-rotation', 'merge-cell', '|',
+    'format', 'currency-format', 'percentage-format', 'number-decrease', 'number-increase', '|', 'conditionFormat', 'search']],
+  ['inserisci', 'Inserisci', ['undo', 'redo', '|', 'image', 'link', 'comment', '|', 'quick-formula']],
+  ['formule', 'Formule', ['undo', 'redo', '|', 'quick-formula']],
+  ['dati', 'Dati', ['undo', 'redo', '|', 'filter', 'dataVerification', 'splitColumn', 'locationCondition', '|', 'search']],
+  ['visualizza', 'Visualizza', ['undo', 'redo', '|', 'freeze', '|', 'screenshot']],
+];
+/* le formule principali: nome italiano (come in Excel italiano), nome inglese, cosa fa, esempio.
+   Nel foglio puoi scriverle in italiano con il ; (=SOMMA(A1:A5), =SE(B2>10;"sì";"no")) o in inglese con la virgola. */
+const XL_FORMULE = [
+  ['Calcoli', [
+    ['SOMMA', 'SUM', 'somma i numeri', '=SOMMA(A1:A10)'], ['MEDIA', 'AVERAGE', 'media dei numeri', '=MEDIA(B2:B20)'],
+    ['MAX', 'MAX', 'il numero più grande', '=MAX(C2:C30)'], ['MIN', 'MIN', 'il numero più piccolo', '=MIN(C2:C30)'],
+    ['CONTA.NUMERI', 'COUNT', 'quante celle con un numero', '=CONTA.NUMERI(A:A)'], ['CONTA.VALORI', 'COUNTA', 'quante celle non vuote', '=CONTA.VALORI(A2:A100)'],
+    ['CONTA.VUOTE', 'COUNTBLANK', 'quante celle vuote', '=CONTA.VUOTE(A2:A100)'], ['PRODOTTO', 'PRODUCT', 'moltiplica i numeri', '=PRODOTTO(B2;C2)'],
+    ['MATR.SOMMA.PRODOTTO', 'SUMPRODUCT', 'somma dei prodotti (es. quantità × prezzo)', '=MATR.SOMMA.PRODOTTO(B2:B20;C2:C20)'],
+    ['ARROTONDA', 'ROUND', 'arrotonda ai decimali voluti', '=ARROTONDA(A1;2)'], ['ARROTONDA.PER.ECC', 'ROUNDUP', 'arrotonda per eccesso', '=ARROTONDA.PER.ECC(A1;0)'],
+    ['ARROTONDA.PER.DIF', 'ROUNDDOWN', 'arrotonda per difetto', '=ARROTONDA.PER.DIF(A1;0)'], ['ASS', 'ABS', 'valore senza segno', '=ASS(A1)'],
+    ['RESTO', 'MOD', 'resto della divisione', '=RESTO(A1;2)'], ['MEDIANA', 'MEDIAN', 'valore centrale', '=MEDIANA(B2:B20)']]],
+  ['Con condizioni', [
+    ['SE', 'IF', 'se è vero fa una cosa, se no un\'altra', '=SE(B2>100;"sopra";"sotto")'], ['SE.ERRORE', 'IFERROR', 'se c\'è un errore mostra altro', '=SE.ERRORE(A1/B1;0)'],
+    ['E', 'AND', 'vere tutte le condizioni', '=E(A1>0;B1>0)'], ['O', 'OR', 'vera almeno una', '=O(A1="bar";A1="cucina")'], ['NON', 'NOT', 'il contrario', '=NON(A1>0)'],
+    ['SOMMA.SE', 'SUMIF', 'somma solo le righe che rispettano una condizione', '=SOMMA.SE(F2:F40;"DRINK";E2:E40)'],
+    ['SOMMA.PIÙ.SE', 'SUMIFS', 'somma con più condizioni', '=SOMMA.PIÙ.SE(E2:E40;F2:F40;"VINO";E2:E40;">5")'],
+    ['CONTA.SE', 'COUNTIF', 'conta le celle che rispettano una condizione', '=CONTA.SE(F2:F40;"SHOT")'],
+    ['CONTA.PIÙ.SE', 'COUNTIFS', 'conta con più condizioni', '=CONTA.PIÙ.SE(F2:F40;"DRINK";E2:E40;">=7")'],
+    ['MEDIA.SE', 'AVERAGEIF', 'media con una condizione', '=MEDIA.SE(F2:F40;"VINO";E2:E40)']]],
+  ['Cercare', [
+    ['CERCA.VERT', 'VLOOKUP', 'cerca un valore nella prima colonna e restituisce un\'altra colonna', '=CERCA.VERT("PALOMA";D6:E40;2;FALSO)'],
+    ['CERCA.ORIZZ', 'HLOOKUP', 'come CERCA.VERT ma per righe', '=CERCA.ORIZZ("Gen";A1:M2;2;FALSO)'],
+    ['INDICE', 'INDEX', 'il valore in una posizione', '=INDICE(E6:E40;3)'], ['CONFRONTA', 'MATCH', 'in che posizione si trova un valore', '=CONFRONTA("PALOMA";D6:D40;0)']]],
+  ['Testo', [
+    ['CONCATENA', 'CONCATENATE', 'unisce testi', '=CONCATENA(A1;" ";B1)'], ['SINISTRA', 'LEFT', 'i primi caratteri', '=SINISTRA(A1;3)'],
+    ['DESTRA', 'RIGHT', 'gli ultimi caratteri', '=DESTRA(A1;2)'], ['STRINGA.ESTRAI', 'MID', 'caratteri in mezzo', '=STRINGA.ESTRAI(A1;2;3)'],
+    ['LUNGHEZZA', 'LEN', 'quanti caratteri', '=LUNGHEZZA(A1)'], ['MAIUSC', 'UPPER', 'in maiuscolo', '=MAIUSC(A1)'], ['MINUSC', 'LOWER', 'in minuscolo', '=MINUSC(A1)'],
+    ['ANNULLA.SPAZI', 'TRIM', 'toglie gli spazi in più', '=ANNULLA.SPAZI(A1)'], ['SOSTITUISCI', 'SUBSTITUTE', 'sostituisce un testo', '=SOSTITUISCI(A1;"vecchio";"nuovo")'],
+    ['TESTO', 'TEXT', 'numero o data come testo formattato', '=TESTO(A1;"0.00")'], ['VALORE', 'VALUE', 'testo in numero', '=VALORE(A1)']]],
+  ['Date', [
+    ['OGGI', 'TODAY', 'la data di oggi', '=OGGI()'], ['ADESSO', 'NOW', 'data e ora di adesso', '=ADESSO()'], ['DATA', 'DATE', 'crea una data', '=DATA(2026;12;24)'],
+    ['ANNO', 'YEAR', 'l\'anno di una data', '=ANNO(A1)'], ['MESE', 'MONTH', 'il mese', '=MESE(A1)'], ['GIORNO', 'DAY', 'il giorno', '=GIORNO(A1)'],
+    ['GIORNO.SETTIMANA', 'WEEKDAY', 'giorno della settimana (1 = domenica)', '=GIORNO.SETTIMANA(A1)'], ['GIORNI', 'DAYS', 'giorni tra due date', '=GIORNI(B1;A1)']]],
+];
+const XL_IT_EN = {'CONTA.SE':'COUNTIF','CONTA.PIÙ.SE':'COUNTIFS','CONTA.PIU.SE':'COUNTIFS','SOMMA.SE':'SUMIF','SOMMA.PIÙ.SE':'SUMIFS','SOMMA.PIU.SE':'SUMIFS',
+  'MEDIA.SE':'AVERAGEIF','MEDIA.PIÙ.SE':'AVERAGEIFS','MEDIA.PIU.SE':'AVERAGEIFS','RANGO':'RANK','GRANDE':'LARGE','PICCOLO':'SMALL','SUBTOTALE':'SUBTOTAL',
+  'RADQ':'SQRT','POTENZA':'POWER','TROVA':'FIND','RICERCA':'SEARCH','RIPETI':'REPT','VAL.VUOTO':'ISBLANK','VAL.NUMERO':'ISNUMBER','VAL.TESTO':'ISTEXT','VAL.ERRORE':'ISERROR',
+  'INT':'INT','CASUALE':'RAND','CASUALE.TRA':'RANDBETWEEN','SCEGLI':'CHOOSE','RIF.RIGA':'ROW','RIF.COLONNA':'COLUMN','RIGHE':'ROWS','COLONNE':'COLUMNS','MEDIA.VALORI':'AVERAGEA'};
+XL_FORMULE.forEach(([, fs])=>fs.forEach(([it, en])=>{ XL_IT_EN[it] = en; }));
+/* =SOMMA(A1;B1) → =SUM(A1,B1): nomi italiani in inglese; con il ; i decimali con la virgola diventano col punto.
+   I testi tra virgolette e i nomi dei fogli tra apici restano come sono. null = niente da cambiare. */
+function xlFormulaInglese(f){
+  if(typeof f !== 'string' || f.charAt(0) !== '=') return null;
+  const senzaTesti = f.replace(/"[^"]*"/g, '').replace(/'[^']*'/g, '');
+  const pv = senzaTesti.indexOf(';') >= 0;
+  let out = '', i = 0, cambiato = false;
+  while(i < f.length){
+    const ch = f.charAt(i), prima = i ? f.charAt(i - 1) : '';
+    if(ch === '"' || ch === "'"){ const j = f.indexOf(ch, i + 1); const k = j < 0 ? f.length : j + 1; out += f.slice(i, k); i = k; continue; }
+    if(/[A-Za-zÀ-ÿ_]/.test(ch) && !/[A-Za-zÀ-ÿ0-9_.$]/.test(prima)){
+      const m = /^[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ0-9_.]*/.exec(f.slice(i))[0];
+      const dopo = f.charAt(i + m.length), up = m.toUpperCase();
+      if(dopo === '(' && XL_IT_EN[up] && XL_IT_EN[up] !== up){ out += XL_IT_EN[up]; cambiato = true; }
+      else if(dopo !== '(' && (up === 'VERO' || up === 'FALSO')){ out += up === 'VERO' ? 'TRUE' : 'FALSE'; cambiato = true; }
+      else out += m;
+      i += m.length; continue;
+    }
+    if(pv && ch === ';'){ out += ','; cambiato = true; i++; continue; }
+    if(pv && ch === ',' && /\d/.test(prima) && /\d/.test(f.charAt(i + 1))){ out += '.'; cambiato = true; i++; continue; }
+    out += ch; i++;
+  }
+  return cambiato ? out : null;
+}
+/* numeri scritti all'italiana come testo ("2,5", "1.234,56", "3,50 €", "12,5%") → numeri veri */
+const XL_NUM_IT = /^\s*([-+]?)\s*(€\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?|,\d+)\s*(€|%)?\s*$/;
+function xlNumeroItaliano(v){
+  if(typeof v !== 'string') return null;
+  const m = XL_NUM_IT.exec(v); if(!m) return null;
+  const corpo = m[3], euro = !!m[2] || m[4] === '€', perc = m[4] === '%';
+  if(!/,/.test(corpo) && !/\.\d{3}/.test(corpo) && !euro && !perc) return null;     // "7" o "1.5" li capisce già da solo
+  if(/\./.test(corpo) && !/,/.test(corpo) && !/^\d{1,3}(\.\d{3})+$/.test(corpo)) return null;
+  let n = Number(corpo.replace(/\./g, '').replace(',', '.')); if(!isFinite(n)) return null;
+  if(m[1] === '-') n = -n;
+  if(perc) n = n / 100;
+  return {n, fa: euro ? '"€" #,##0.00' : perc ? '0.00%' : null};
+}
+/* passa il foglio aperto: formule in italiano → inglese, numeri all'italiana → numeri */
+function xlSistemaItaliano(api){
+  let sh = null; try{ sh = api.getSheet(); }catch(e){ return 0; }
+  let fatti = 0;
+  (sh && sh.celldata || []).forEach(x=>{
+    const c = x.v; if(!c || typeof c !== 'object') return;
+    try{
+      if(c.f){ const en = xlFormulaInglese(c.f); if(en){ api.setCellValue(x.r, x.c, en); fatti++; } return; }
+      if(c.qp === 1 || (c.ct && c.ct.fa === '@')) return;
+      const num = xlNumeroItaliano(c.v);
+      if(num){
+        const fa0 = c.ct && c.ct.fa && c.ct.fa !== 'General' ? c.ct.fa : null;
+        api.setCellValue(x.r, x.c, {v: num.n, ct: {fa: num.fa || fa0 || 'General', t: 'n'}}); fatti++;
+      }
+    }catch(e){}
+  });
+  return fatti;
+}
+/* barra della libreria in italiano (suggerimenti dei tasti, formati, menu del tasto destro, blocca riquadri) */
+const XL_TRADUZIONI = [
+  ['toolbar:{toolbar:"Toolbar",undo:"Undo",redo:"Redo","clear-format":"Clear Format","format-painter":"Format-Painter",paintFormat:"Paint format","currency-format":"Format as currency","percentage-format":"Format as percent","number-decrease":"Decrease decimal places","number-increase":"Increase decimal places",moreFormats:"More formats","border-all":"Border All","merge-all":"Merge All Cell",format:"Format",font:"Font","font-size":"Font size",bold:"Bold (Ctrl+B)",italic:"Italic (Ctrl+I)","strike-through":"Strikethrough (Alt+Shift+5)",underline:"Underline","font-color":"Font color","align-left":"Left aligned","align-center":"Horizontal Center","align-right":"Right aligned","align-top":"Top aligned","align-mid":"Vertical Center","align-bottom":"Bottom aligned",chooseColor:"choose color",resetColor:"Reset",customColor:"CUSTOM",alternatingColors:"Alternating colors",confirmColor:"OK",cancelColor:"Cancel",collapse:"Collapse",background:"Fill color",border:"Border",borderStyle:"Border style","merge-cell":"Merge cells",chooseMergeType:"Choose merge type",horizontalAlign:"Horizontal align",verticalAlign:"Vertical align",alignment:"Alignment",textWrap:"Text wrap",textWrapMode:"Text wrap mode",textRotate:"Text rotate",textRotateMode:"Text rotate mode",freeze:"Freeze",sort:"Sort",filter:"Filter",sortAndFilter:"Sort and filter",findAndReplace:"Find and replace","formula-sum":"SUM",autoSum:"Auto SUM",moreFunction:"More functions",conditionalFormat:"Conditional format",comment:"Comment",pivotTable:"Pivot Table",chart:"Chart",screenshot:"Screenshot",splitColumn:"Split text",insertImage:"Insert image",insertLink:"Insert link",dataVerification:"Data verification",protection:"Protect the sheet",clearText:"Clear color",noColorSelectedText:"No color is selected",toolMore:"More",toolLess:"Less",toolClose:"Close",toolMoreTip:"More features",moreOptions:"More options",cellFormat:"Cell format config",print:"Print"}',
+   'toolbar:{toolbar:"Barra",undo:"Annulla (Ctrl+Z)",redo:"Ripeti (Ctrl+Y)","clear-format":"Cancella formato","format-painter":"Copia formato",paintFormat:"Copia formato","currency-format":"Formato euro (Ctrl+Maiusc+4)","percentage-format":"Formato percentuale (Ctrl+Maiusc+5)","number-decrease":"Meno decimali","number-increase":"Più decimali",moreFormats:"Altri formati","border-all":"Tutti i bordi","merge-all":"Unisci tutto",format:"Formato numero",font:"Carattere","font-size":"Dimensione",bold:"Grassetto (Ctrl+B)",italic:"Corsivo (Ctrl+I)","strike-through":"Barrato (Ctrl+5)",underline:"Sottolineato (Ctrl+U)","font-color":"Colore del testo","align-left":"A sinistra","align-center":"Al centro","align-right":"A destra","align-top":"In alto","align-mid":"In mezzo","align-bottom":"In basso",chooseColor:"scegli il colore",resetColor:"Togli",customColor:"PERSONALIZZATO",alternatingColors:"Righe a colori alterni",confirmColor:"OK",cancelColor:"Annulla",collapse:"Chiudi",background:"Colore di riempimento",border:"Bordi",borderStyle:"Stile del bordo","merge-cell":"Unisci celle",chooseMergeType:"Come unire",horizontalAlign:"Allineamento orizzontale",verticalAlign:"Allineamento verticale",alignment:"Allineamento",textWrap:"Testo a capo",textWrapMode:"Testo a capo",textRotate:"Ruota il testo",textRotateMode:"Ruota il testo",freeze:"Blocca riquadri",sort:"Ordina",filter:"Ordina e filtra",sortAndFilter:"Ordina e filtra",findAndReplace:"Trova e sostituisci (Ctrl+F)","formula-sum":"SOMMA",autoSum:"Somma automatica (Alt+=)",moreFunction:"Altre funzioni",conditionalFormat:"Formattazione condizionale",comment:"Commento",pivotTable:"Tabella pivot",chart:"Grafico",screenshot:"Foto delle celle",splitColumn:"Testo in colonne",insertImage:"Inserisci immagine",insertLink:"Inserisci collegamento",dataVerification:"Convalida dati",protection:"Proteggi il foglio",clearText:"Nessun colore",noColorSelectedText:"Nessun colore scelto",toolMore:"Altro",toolLess:"Meno",toolClose:"Chiudi",toolMoreTip:"Altri comandi",moreOptions:"Altre opzioni",cellFormat:"Formato celle",print:"Stampa"}'],
+  ['defaultFmt:function(e){return[{text:"Automatic",value:"General",example:""},{text:"Plain text",value:"@",example:""},{text:"",value:"split",example:""},{text:"Number",value:"##0.00",example:"1000.12"},{text:"Percent",value:"#0.00%",example:"12.21%"},{text:"Scientific",value:"0.00E+00",example:"1.01E+5"},{text:"",value:"split",example:""},{text:"Accounting",value:"".concat(e,"(0.00)"),example:"".concat(e,"(1200.09)")},{text:"Currency",value:"".concat(e,"0.00"),example:"".concat(e,"1200.09")},{text:"",value:"split",example:""},{text:"Date",value:"yyyy-MM-dd",example:"2017-11-29"},{text:"Time",value:"hh:mm AM/PM",example:"3:00 PM"},{text:"Time 24H",value:"hh:mm",example:"15:00"},{text:"Date time",value:"yyyy-MM-dd hh:mm AM/PM",example:"2017-11-29 3:00 PM"},{text:"Date time 24 H",value:"yyyy-MM-dd hh:mm",example:"2017-11-29 15:00"},{text:"",value:"split",example:""},{text:"Custom formats",',
+   'defaultFmt:function(e){return[{text:"Automatico",value:"General",example:""},{text:"Testo",value:"@",example:""},{text:"",value:"split",example:""},{text:"Numero",value:"#,##0.00",example:"1,000.12"},{text:"Numero intero",value:"#,##0",example:"1,000"},{text:"Percentuale",value:"0.00%",example:"12.21%"},{text:"",value:"split",example:""},{text:"Euro",value:\'"€" #,##0.00\',example:"€ 1,200.09"},{text:"Contabilità",value:"".concat(e,"(0.00)"),example:"".concat(e,"(1200.09)")},{text:"",value:"split",example:""},{text:"Data",value:"dd/MM/yyyy",example:"24/12/2026"},{text:"Ora",value:"hh:mm",example:"21:30"},{text:"Data e ora",value:"dd/MM/yyyy hh:mm",example:"24/12/2026 21:30"},{text:"Scientifico",value:"0.00E+00",example:"1.01E+5"},{text:"",value:"split",example:""},{text:"Altri formati",'],
+  ['rightclick:{copy:"Copy",copyAs:"Copy as",paste:"Paste",insert:"Insert",image:"Insert image",link:"Insert link",delete:"Delete",deleteCell:"Delete cell",deleteSelected:"Delete selected ",hide:"Hide",hideSelected:"Hide selected ",showHide:"Show hidden ",to:"Towards",left:"Left",right:"Right",top:"Above",bottom:"Below",moveLeft:"Move left",moveUp:"Move up",add:"Add",row:"Row",column:"Column",width:"Width",height:"Height",number:"Number",confirm:"Confirm",orderAZ:"Ascending sort",orderZA:"Descending sort",clearContent:"Clear content",',
+   'rightclick:{copy:"Copia",copyAs:"Copia come",paste:"Incolla",insert:"Inserisci",image:"Inserisci immagine",link:"Inserisci collegamento",delete:"Elimina",deleteCell:"Elimina celle",deleteSelected:"Elimina ",hide:"Nascondi",hideSelected:"Nascondi ",showHide:"Mostra ",to:"",left:"a sinistra",right:"a destra",top:"sopra",bottom:"sotto",moveLeft:"sposta a sinistra",moveUp:"sposta in su",add:"Aggiungi",row:"riga",column:"colonna",width:"Larghezza",height:"Altezza",number:"Numero",confirm:"Conferma",orderAZ:"Ordina dalla A alla Z",orderZA:"Ordina dalla Z alla A",clearContent:"Svuota",'],
+  ['findAndReplace:{find:"Find",replace:"Replace",goto:"Go to",location:"Location",formula:"Formula",date:"Date",number:"Number",string:"String",error:"Error",condition:"Condition",',
+   'findAndReplace:{find:"Trova",replace:"Sostituisci",goto:"Vai a",location:"Vai a celle speciali",formula:"Formule",date:"Date",number:"Numeri",string:"Testi",error:"Errori",condition:"Condizione",'],
+  ['freezen:{default:"Freeze",freezenRow:"First Row",freezenColumn:"First Column",freezenRC:"Both",freezenRowRange:"Freeze to current row",freezenColumnRange:"Freeze to current column",freezenRCRange:"Freeze to current cell",freezenCancel:"Cancel freezing",',
+   'freezen:{default:"Blocca",freezenRow:"Blocca la prima riga",freezenColumn:"Blocca la prima colonna",freezenRC:"Blocca riga e colonna",freezenRowRange:"Blocca fino a questa riga",freezenColumnRange:"Blocca fino a questa colonna",freezenRCRange:"Blocca fino a questa cella",freezenCancel:"Sblocca",'],
+];
+/* somma, media… con l'intervallo trovato da solo: le celle scelte, o i numeri sopra / a sinistra (come in Excel) */
+function xlFunzioneAuto(api, nome, avvisa){
+  let sel = null; try{ sel = api.getSelection(); }catch(e){}
+  if(!sel || !sel.length) return;
+  const s0 = sel[sel.length - 1], r1 = s0.row[0], r2 = s0.row[1], c1 = s0.column[0], c2 = s0.column[1];
+  const val = (r, c) => { try{ return api.getCellValue(r, c); }catch(e){ return null; } };
+  const num = (r, c) => { const v = val(r, c); return v !== null && v !== '' && !isNaN(Number(v)); };
+  let dove = null, da = null, a = null;
+  if(r2 > r1 && c1 === c2){ dove = [r2 + 1, c1]; da = xlNomeCol(c1) + (r1 + 1); a = xlNomeCol(c1) + (r2 + 1); }
+  else if(c2 > c1 && r1 === r2){ dove = [r1, c2 + 1]; da = xlNomeCol(c1) + (r1 + 1); a = xlNomeCol(c2) + (r1 + 1); }
+  else if(r1 > 0 && num(r1 - 1, c1)){ let r = r1 - 1; while(r >= 0 && num(r, c1)) r--; dove = [r1, c1]; da = xlNomeCol(c1) + (r + 2); a = xlNomeCol(c1) + r1; }
+  else if(c1 > 0 && num(r1, c1 - 1)){ let c = c1 - 1; while(c >= 0 && num(r1, c)) c--; dove = [r1, c1]; da = xlNomeCol(c + 1) + (r1 + 1); a = xlNomeCol(c1 - 1) + (r1 + 1); }
+  if(!dove){ if(avvisa) avvisa('Scegli le celle con i numeri (o mettiti sotto / a destra dei numeri) e riprova'); return; }
+  api.setCellValue(dove[0], dove[1], '=' + nome + '(' + da + ':' + a + ')');
+  try{ api.setSelection([{row:[dove[0], dove[0]], column:[dove[1], dove[1]]}]); }catch(e){}
+}
 const xlStaScrivendo = (area) => { const b = area && area.querySelector('.luckysheet-input-box'); return !!(b && b.style.zIndex && b.style.zIndex !== '-1'); };
 const xlNomeCol = (c) => { let s = ''; c++; while(c > 0){ const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
 const xlNuovoIdFoglio = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -8085,6 +8237,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
   const [giraVia, setGiraVia] = useState(false);
   const wbRef = useRef(null);
   const areaRef = useRef(null);
+  const sistemaRef = useRef(()=>{});
   const [altri, setAltri] = useState([]);    // chi altro ha aperto questo foglio adesso
   const ioRef = useRef(io); ioRef.current = io;
   const mia = useRef(null);                  // la mia presenza: {ref, stato}
@@ -8113,6 +8266,20 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
     area.addEventListener('dblclick', su, true);
     return ()=>area.removeEventListener('dblclick', su, true);
   },[]);
+
+  /* ═══ nastro come in Excel ═══ */
+  const [scheda, setSchedaS] = useState(()=>{ const v = local.get('proloco:xlScheda'); return XL_SCHEDE.some(x=>x[0] === v) ? v : 'home'; });
+  const setScheda = (v) => { setSchedaS(v); local.set('proloco:xlScheda', v); };
+  const [aiutoFormule, setAiutoFormule] = useState(false);
+  const [cercaFx, setCercaFx] = useState('');
+  const barraScheda = useMemo(()=>(XL_SCHEDE.find(x=>x[0] === scheda) || XL_SCHEDE[0])[2], [scheda]);
+  const puoScrivereXl = () => !ioRef.current || !!ioRef.current.scrive;
+  const conApi = (f) => { const api = wbRef.current; if(!api){ setAvviso('Il foglio non è ancora pronto'); return; } try{ f(api); }catch(e){ setAvviso('Non sono riuscito: ' + ((e && e.message) || 'errore')); } };
+  /* formule scritte in italiano e numeri con la virgola: li sistemo subito dopo ogni modifica */
+  const itaTimer = useRef(0);
+  sistemaRef.current = () => sistemaPresto();
+  const sistemaPresto = () => { clearTimeout(itaTimer.current); itaTimer.current = setTimeout(()=>{ const api = wbRef.current; if(api && puoScrivereXl()) xlSistemaItaliano(api); }, 60); };
+  useEffect(()=>{ if(!lib) return; const t = setTimeout(sistemaPresto, 900); return ()=>clearTimeout(t); },[lib, rev]);
 
   /* ═══ scorciatoie da tastiera (come Excel per Windows; su Mac Cmd o Ctrl) ═══ */
   const [aiutoTasti, setAiutoTasti] = useState(false);
@@ -8160,16 +8327,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
         (sh && sh.celldata || []).forEach(x=>{ const v = x.v; if(v != null && (typeof v !== 'object' || v.v != null || v.f || (v.ct && v.ct.s))){ ur = Math.max(ur, x.r); uc = Math.max(uc, x.c); } });
         vai(ur, uc);
       }
-      else if(e.altKey && !mod && (k === '=' || code === 'Equal' || k === '≠')){
-        if(scrive){
-          const num = (r, c) => { const v = val(r, c); return v !== null && v !== '' && !isNaN(Number(v)); };
-          let fine = null, inizio = null;
-          if(r1 > 0 && num(r1 - 1, c1)){ let r = r1 - 1; while(r >= 0 && num(r, c1)) r--; inizio = xlNomeCol(c1) + (r + 2); fine = xlNomeCol(c1) + r1; }
-          else if(c1 > 0 && num(r1, c1 - 1)){ let c = c1 - 1; while(c >= 0 && num(r1, c)) c--; inizio = xlNomeCol(c + 1) + (r1 + 1); fine = xlNomeCol(c1 - 1) + (r1 + 1); }
-          if(inizio) api.setCellValue(r1, c1, '=SUM(' + inizio + ':' + fine + ')');
-          else setAvviso('Somma automatica: metti i numeri sopra o a sinistra della cella');
-        }
-      }
+      else if(e.altKey && !mod && (k === '=' || code === 'Equal' || k === '≠')){ if(scrive) xlFunzioneAuto(api, 'SUM', setAvviso); }
       else if(mod && !e.altKey && (k === '+' || (e.shiftKey && code === 'Equal'))){
         if(scrive){ const colonne = r1 === 0 && r2 >= nRighe - 1 && !(c1 === 0 && c2 >= nCol - 1);
           if(colonne) api.insertRowOrColumn('column', c1, c2 - c1 + 1, 'lefttop'); else api.insertRowOrColumn('row', r1, r2 - r1 + 1, 'lefttop'); }
@@ -8279,7 +8437,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
       const c = sel.column_focus != null ? sel.column_focus : (sel.column || [0])[0];
       posRef.current(foglio, r, c);
     },
-    afterActivateSheet: (foglio) => posRef.current(foglio)
+    afterActivateSheet: (foglio) => { posRef.current(foglio); sistemaRef.current(); }
   }),[]);
   // disegno nel foglio le celle scelte dagli altri (anche dopo che il foglio si è ricaricato)
   useEffect(()=>{
@@ -8313,6 +8471,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
 
   const dati = useMemo(()=>excelDaTesto(ultimo.current), [rev, docId]);
   const onChange = (sheets) => {
+    sistemaRef.current();
     let s; try{ s = JSON.stringify(excelCompatta(sheets)); }catch(e){ return; }
     if(s === ultimo.current){ inAttesa.current = null; clearTimeout(timer.current); return; }
     inAttesa.current = s;
@@ -8358,8 +8517,6 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
             <span className="chi">{presenti.length === 1 ? 'C\'è anche ' + presenti[0].nome : 'Ci sono anche ' + presenti.map(a=>a.nome).join(', ')}</span>
           </span>
         )}
-        {lib && <button className="btn sm" onClick={()=>{ const f = window.__fsZoom; if(f && f.metteGriglia){ f.metteGriglia(!f.griglia); } else setAvviso('Griglia: aggiorna la pagina e riprova'); }}
-          title="Mostra o nascondi la griglia di questo foglio (le righe grigie tra le celle; i bordi che hai messo tu restano)">▦ Griglia</button>}
         <button className="btn sm hide-mobile" onClick={()=>setAiutoTasti(true)} title="Scorciatoie da tastiera (Ctrl + /)">⌨ Tasti</button>
         <button className="btn sm" onClick={copia} title="Copia le celle scelte, da incollare in un documento o in una mail">⧉ Copia</button>
         <button className="btn sm" onClick={inDocumento} title="Metti le celle scelte in fondo a un altro documento, come tabella">→ In un documento…</button>
@@ -8384,6 +8541,57 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
         </div>
       )}
       {!giraVia && <div className="xl-gira">Per lavorare meglio gira il telefono in orizzontale <button onClick={()=>setGiraVia(true)}>✕</button></div>}
+      {lib && !errore && (
+        <div className="xl-schede">
+          {XL_SCHEDE.map(([k, nome])=><button key={k} className={'sc' + (scheda === k ? ' on' : '')} onClick={()=>setScheda(k)}>{nome}</button>)}
+          <span className="sep"></span>
+          {scheda === 'inserisci' && puoScrivereXl() && (<>
+            <button className="az" title="Inserisce righe sopra quelle scelte (Ctrl + +)" onClick={()=>conApi(api=>{ const s = api.getSelection()[0]; api.insertRowOrColumn('row', s.row[0], s.row[1] - s.row[0] + 1, 'lefttop'); })}>＋ Righe sopra</button>
+            <button className="az" title="Inserisce colonne a sinistra di quelle scelte" onClick={()=>conApi(api=>{ const s = api.getSelection()[0]; api.insertRowOrColumn('column', s.column[0], s.column[1] - s.column[0] + 1, 'lefttop'); })}>＋ Colonne a sinistra</button>
+            <button className="az" title="Elimina le righe scelte (Ctrl + -)" onClick={()=>conApi(api=>{ const s = api.getSelection()[0]; api.deleteRowOrColumn('row', s.row[0], s.row[1]); })}>− Elimina righe</button>
+            <button className="az" title="Elimina le colonne scelte" onClick={()=>conApi(api=>{ const s = api.getSelection()[0]; api.deleteRowOrColumn('column', s.column[0], s.column[1]); })}>− Elimina colonne</button>
+            <button className="az" title="Un foglio nuovo in questo file" onClick={()=>conApi(api=>api.addSheet())}>＋ Foglio</button>
+          </>)}
+          {scheda === 'formule' && (<>
+            {puoScrivereXl() && [['SUM', '∑ Somma'], ['AVERAGE', 'Media'], ['COUNT', 'Conta numeri'], ['MAX', 'Max'], ['MIN', 'Min']].map(([fn, et])=>(
+              <button key={fn} className="az" title={'Sulle celle scelte, o sui numeri sopra / a sinistra della cella' + (fn === 'SUM' ? ' (Alt + =)' : '')}
+                onClick={()=>conApi(api=>xlFunzioneAuto(api, fn, setAvviso))}>{et}</button>))}
+            <button className="az" onClick={()=>setAiutoFormule(true)} title="Le formule principali, con esempi (puoi scriverle in italiano)"><b>fx</b> Tutte le formule…</button>
+          </>)}
+          {scheda === 'visualizza' && (<>
+            <button className="az" onClick={()=>{ const f = window.__fsZoom; if(f && f.metteGriglia) f.metteGriglia(!f.griglia); else setAvviso('Griglia: aggiorna la pagina e riprova'); }}
+              title="Mostra o nascondi la griglia di questo foglio (Ctrl + Maiusc + G); i bordi che hai messo tu restano">▦ Griglia</button>
+            <button className="az" onClick={()=>{ const f = window.__fsZoom; if(f) f.metti(1); }} title="Zoom al 100% (con le dita, il pizzico o Ctrl + rotella lo cambi)">100%</button>
+            <button className="az" onClick={()=>setAiutoTasti(true)} title="Scorciatoie da tastiera (Ctrl + /)">⌨ Tasti</button>
+          </>)}
+        </div>
+      )}
+      {aiutoFormule && (
+        <div className="overlay xl-formule" onMouseDown={e=>{ if(e.target === e.currentTarget) setAiutoFormule(false); }}>
+          <div className="modal">
+            <h3>Le formule principali</h3>
+            <div className="spazio-sub" style={{marginTop:0, lineHeight:1.5}}>Scrivile in una cella iniziando con <code>=</code>. Vanno bene <b>in italiano</b>, come in Excel italiano
+              (<code>=SOMMA(A1:A5)</code>, con il <code>;</code> tra le parti), oppure in inglese (<code>=SUM(A1:A5)</code>, con la virgola): quelle in italiano le traduco io appena premi Invio.</div>
+            <input className="cerca" placeholder="Cerca una formula (es. somma, se, cerca…)" value={cercaFx} onChange={e=>setCercaFx(e.target.value)} autoFocus/>
+            <div className="el">
+              {XL_FORMULE.map(([cat, fs])=>{
+                const q = cercaFx.trim().toLowerCase();
+                const vis = fs.filter(([it, en, d])=>!q || (it + ' ' + en + ' ' + d).toLowerCase().includes(q));
+                if(!vis.length) return null;
+                return (<div key={cat}><h4>{cat}</h4>
+                  {vis.map(([it, en, d, es])=>(
+                    <div className="fx" key={it}>
+                      <span className="n"><b>{it}</b><small>{en}</small></span>
+                      <span>{d}<br/><code>{es}</code></span>
+                      <button className="btn sm" title="Copia l'esempio, poi incollalo in una cella e cambia le celle" onClick={async ()=>{ const ok = await copiaLink(es); setAvviso(ok ? 'Esempio copiato: incollalo in una cella (Ctrl + V) e cambia le celle' : 'Non riesco a copiare'); }}>Copia</button>
+                    </div>))}
+                </div>);
+              })}
+            </div>
+            <div className="modal-foot" style={{marginTop:14}}><button className="btn" onClick={()=>setAiutoFormule(false)}>Chiudi</button></div>
+          </div>
+        </div>
+      )}
       <div className="xl-area" ref={areaRef}>
         {errore ? (
           <div className="empty" style={{paddingTop:'14vh'}}><strong>Foglio non disponibile</strong>{errore}
@@ -8392,7 +8600,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
           <div className="empty" style={{paddingTop:'14vh'}}>Apro il foglio di calcolo…</div>
         ) : (
           <Workbook key={docId + ':' + rev} ref={wbRef} data={dati} onChange={onChange} hooks={hooks}
-            row={EXCEL_RIGHE} column={EXCEL_COL} addRows={50} lang="en" currency="€" generateSheetId={xlNuovoIdFoglio}
+            row={EXCEL_RIGHE} column={EXCEL_COL} addRows={50} lang="en" currency="€" generateSheetId={xlNuovoIdFoglio} toolbarItems={barraScheda}
             showFormulaBar showSheetTabs/>
         )}
       </div>
