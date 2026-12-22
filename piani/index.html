@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (10) · Excel: il testo lungo continua nelle celle vuote accanto, come in Excel";
+window.APP_VER = "22 dic 2026 (11) · Excel: numeri all'italiana (1.264,36), numeri a destra, testo che continua accanto";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -7836,7 +7836,13 @@ const caricaFortune = () => {
       // "Testo: estendi" impostato a mano; ora è il comportamento normale, i numeri restano nella loro cella)
       t = t.split('x.isNil(d.mc)&&"1"===d.tb)').join('x.isNil(d.mc)&&("1"===d.tb||null==d.tb&&!(d.ct&&"n"===d.ct.t)))')
            .split('"1"===(null==N?void 0:N.tb)&&Y.colIn').join('null!=N&&("1"===N.tb||null==N.tb&&!(N.ct&&"n"===N.ct.t))&&Y.colIn')
-           .split('value:"wrap"}],se=me[0];').join('value:"wrap"}],se=me[1];');
+           .split('value:"wrap"}],se=me[0];').join('value:"wrap"}],se=me[1];')
+           // una cella accanto con un numero (anche 0) è piena: il testo si ferma lì invece di finirci sopra
+           .split('var o=i[e][a];if(o&&(!x.isEmpty(o.v)||o.mc))return{success:!1,r:e,c:a}').join('var o=i[e][a];if(o&&(null!=o.v&&""!==o.v||o.mc||o.ct&&"inlineStr"===o.ct.t))return{success:!1,r:e,c:a}');
+      // numeri mostrati all'italiana (1.264,36) nelle celle
+      t = t.split('e instanceof Object?x.isNil(w=e.m)&&(w=e.v):w=e,x.isEmpty(w))return null;').join('e instanceof Object?(x.isNil(w=e.m)&&(w=e.v),w=window.__xlIt?window.__xlIt(w,e):w):w=e,x.isEmpty(w))return null;');
+      // come Excel: senza allineamento scelto, i numeri vanno a destra e il testo a sinistra
+      t = t.split('var l="ht"===t?"1":"0";').join('var l="ht"===t?(e&&("number"==typeof e.v||e.ct&&"n"===e.ct.t&&null!=e.v&&""!==e.v)&&!(e.ct&&("s"===e.ct.t||"@"===e.ct.fa))?"2":"1"):"0";');
       XL_TRADUZIONI.forEach(([da, a])=>{ t = t.split(da).join(a); });
       // zoom del foglio con le dita / il trackpad: espongo window.__fsZoom = {ora, metti(valore)} dal comando zoom della libreria
       t = t.split('return l.default.createElement("aside",{title:"Zoom settings"').join(
@@ -8040,6 +8046,18 @@ const excelTesto = (s) => {
   catch(e){ return ''; }
 };
 /* il foglio come tabella HTML: per Word, PDF e stampa (un blocco per ogni foglio con qualcosa dentro) */
+/* numeri all'italiana: punto per le migliaia e virgola per i decimali (1.264,36). Il valore resta lo stesso: cambia solo come si vede.
+   Non tocca date, ore e celle di testo */
+const xlFormatoData = (fa) => /[yYdDhHsS]|(^|[^0#?])m{1,5}([^0#?]|$)/.test(String(fa || '').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, ''));
+const xlTestoItaliano = (s, cell) => {
+  if(typeof s !== 'string' || !cell || typeof cell !== 'object') return s;
+  const ct = cell.ct || {};
+  if(ct.t === 'd' || ct.t === 's' || ct.fa === '@' || ct.t === 'inlineStr') return s;
+  if(typeof cell.v !== 'number' && ct.t !== 'n') return s;
+  if(ct.fa && ct.fa !== 'General' && xlFormatoData(ct.fa)) return s;
+  return s.replace(/[.,]/g, ch => ch === '.' ? ',' : '.');
+};
+window.__xlIt = xlTestoItaliano;
 const excelHtml = (s) => {
   const e = x => String(x == null ? '' : x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   return excelDaTesto(s).filter(sh=>!sh.hide && (sh.celldata||[]).length).map((sh, i, tutti)=>{
@@ -8065,7 +8083,7 @@ const excelHtml = (s) => {
         if(v.it) st.push('font-style:italic');
         if(v.ht == 0) st.push('text-align:center'); else if(v.ht == 2) st.push('text-align:right');
         else if(v.ct && v.ct.t === 'n') st.push('text-align:right');
-        const val = v.m != null ? v.m : (v.v != null ? v.v : '');
+        const val = v.m != null ? xlTestoItaliano(v.m, v) : (v.v != null ? v.v : '');
         h += `<td${u ? ` rowspan="${u.rs}" colspan="${u.cs}"` : ''}${st.length ? ` style="${st.join(';')}"` : ''}>${e(val)}</td>`;
       }
       h += '</tr>';
@@ -8336,7 +8354,7 @@ const excelHtmlScelti = (s, ids, opz) => {
         if(ch[c] != null || coperte[r + '_' + c]) continue;
         const v = m[r + '_' + c] || {}, u = unite[r + '_' + c], b = bordi[r + '_' + c] || {};
         const st = ['padding:0 ' + px(3), 'white-space:nowrap', 'line-height:1.15', 'border:0'];   // senza bordi se il foglio non ha la griglia (come la stampa di Excel)
-        const val = v.m != null ? v.m : xlValore(v);
+        const val = v.m != null ? xlTestoItaliano(v.m, v) : xlValore(v);
         const vuotaDopo = !m[r + '_' + (c + 1)] && !u;
         st.push('overflow:' + (vuotaDopo && val !== '' && val != null ? 'visible' : 'hidden'));
         if(v.bg) st.push('background:' + v.bg);
