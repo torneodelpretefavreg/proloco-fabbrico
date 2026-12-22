@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (6) · Excel: formule collegate tra fogli che si aggiornano, CONFRONTA/SOMMA.SE come Excel";
+window.APP_VER = "22 dic 2026 (7) · Excel: esporta solo i fogli che scegli, in Excel (.xlsx), PDF o Word";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -949,6 +949,14 @@ body.col-trascino{cursor:col-resize;user-select:none;-webkit-user-select:none}
 /* inviti e ospiti */
 .inv-link{display:flex;gap:6px;align-items:center;margin:8px 0}
 .inv-link input{flex:1;min-width:0;font-size:12.5px}
+.xl-esporta{max-width:440px}
+.xl-esp-scelta{display:flex;flex-wrap:wrap;gap:6px}
+.xl-esp-fogli{margin-top:8px;max-height:240px;overflow:auto;border:1px solid var(--line-soft);border-radius:8px;padding:4px 10px}
+.modal .xl-esp-foglio{display:flex !important;flex-direction:row;align-items:center;gap:8px;padding:6px 0;margin:0;font-size:14px;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400;color:inherit}
+.modal .xl-esp-foglio input{display:inline-block;width:auto;height:auto;margin:0;flex:none}
+.modal .xl-esp-foglio span{flex:1;min-width:0}
+.modal .xl-esp-foglio small{color:var(--muted, #78879a);font-size:11px;background:var(--line-soft, #eef1f5);border-radius:6px;padding:1px 6px}
+.xl-esp-azioni{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 .inv-riga{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line-soft);font-size:13px}
 .inv-riga .chi{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inv-riga small{color:var(--muted)}
@@ -1561,7 +1569,7 @@ table.cal-elenco .cal-ora{color:#78879a}
 function fullHtml(title, inner, fmt){
   const o = fmt || FORMATO_DEF;
   const m = MARGINI[o.margini] || MARGINI.normali;
-  const pageCss = `@page{ size:A4; margin:0 } body{ padding:${m[0]}mm ${m[1]}mm ${m[0]+2}mm }`;
+  const pageCss = `@page{ size:A4${o.orient === 'landscape' ? ' landscape' : ''}; margin:0 } body{ padding:${m[0]}mm ${m[1]}mm ${m[0]+2}mm }`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>${printCss(o)}${pageCss}</style></head><body>${inner}</body></html>`;
 }
 
@@ -1935,7 +1943,8 @@ function spezzaSfondi(host){
 }
 async function pdfHd(nome, contenuto, o){
   const mm = MARGINI[o.margini] || MARGINI.normali;
-  const pagW = 210, pagH = 297;
+  const orizz = o.orient === 'landscape';
+  const pagW = orizz ? 297 : 210, pagH = orizz ? 210 : 297;
   const mT = mm[0], mL = mm[1], mB = mm[0] + 2;
   const largMm = pagW - 2 * mL, altMm = pagH - mT - mB;
   const pxMm = 96 / 25.4;                                    // come nel resto della pagina: 96 px per pollice
@@ -1970,7 +1979,7 @@ async function pdfHd(nome, contenuto, o){
     };
     const scala = (SU_TOCCO ? 300 : PDF_DPI) / 96;           // sul telefono 300 dpi: meno memoria, nitido lo stesso
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit:'mm', format:'a4', orientation:'portrait', compress:true });
+    const pdf = new jsPDF({ unit:'mm', format:'a4', orientation: orizz ? 'landscape' : 'portrait', compress:true });
     for(let i = 0; i < tagli.length; i++){
       const [a, b] = tagli[i];
       const alt = Math.max(1, b - a);
@@ -2034,7 +2043,7 @@ function exportWord(filename, title, inner, fmt){
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
 <head><meta charset="utf-8"><title>${title}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-<style>@page{size:A4;margin:${m[0]}mm ${m[1]}mm}${printCss(o)}</style></head><body>${inner}</body></html>`;
+<style>@page{size:A4${o.orient === 'landscape' ? ' landscape' : ''};margin:${m[0]}mm ${m[1]}mm}${printCss(o)}</style></head><body>${inner}</body></html>`;
   const blob = new Blob(['\ufeff', html], {type:'application/msword'});
   consegnaFile(blob, (filename.replace(/[^\w\sàèéìòù\-]/gi,'').trim() || 'documento') + '.doc', 'application/msword', inner);
 }
@@ -8059,6 +8068,378 @@ const excelHtml = (s) => {
     return h + '</table>';
   }).join('');
 };
+/* ═══ Esportare un Excel scegliendo i fogli: file Excel vero (.xlsx) oppure PDF/Word ═══ */
+const xlFogliOrdinati = (s) => excelDaTesto(s).filter(sh=>!sh.hide).slice().sort((a,b)=>(+a.order||0)-(+b.order||0));
+const xlColonna = (c) => { let s = ''; c++; while(c > 0){ const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
+const xmlEsc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+const xlRgb = (c) => {
+  if(!c || typeof c !== 'string') return null; c = c.trim();
+  let m = c.match(/^#?([0-9a-f]{6})$/i); if(m) return 'FF' + m[1].toUpperCase();
+  m = c.match(/^#?([0-9a-f]{3})$/i); if(m) return 'FF' + m[1].split('').map(x=>x+x).join('').toUpperCase();
+  m = c.match(/rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/i); if(m) return 'FF' + [m[1],m[2],m[3]].map(x=>(+x).toString(16).padStart(2,'0')).join('').toUpperCase();
+  return null;
+};
+const XL_STILI_BORDO = {1:'thin',2:'hair',3:'dotted',4:'dashed',5:'dashDot',6:'dashDotDot',7:'double',8:'medium',9:'mediumDashed',10:'mediumDashDot',11:'mediumDashDotDot',12:'slantDashDot',13:'thick'};
+/* i bordi del foglio, cella per cella: {"r_c": {l,r,t,b}} */
+const xlBordi = (sh) => {
+  const b = {};
+  const metti = (r, c, lato, val) => { const k = r + '_' + c; (b[k] = b[k] || {})[lato] = val; };
+  ((sh.config && sh.config.borderInfo) || []).forEach(it=>{
+    if(!it) return;
+    if(it.rangeType === 'cell' && it.value){
+      const v = it.value;
+      ['l','r','t','b'].forEach(l=>{ if(v[l] && +v[l].style > 0) metti(v.row_index, v.col_index, l, {style:+v[l].style, color:v[l].color}); });
+      return;
+    }
+    const st = {style:+it.style || 1, color:it.color}, t = it.borderType;
+    (it.range || []).forEach(rg=>{
+      if(!rg || !rg.row || !rg.column) return;
+      const [r1, r2] = rg.row, [c1, c2] = rg.column;
+      for(let r = r1; r <= r2; r++) for(let c = c1; c <= c2; c++){
+        if(t === 'border-none'){ delete b[r + '_' + c]; continue; }
+        const tutti = t === 'border-all', fuori = t === 'border-outside', dentro = t === 'border-inside';
+        if(tutti || (fuori && r === r1) || (t === 'border-top' && r === r1) || ((dentro || t === 'border-horizontal') && r > r1)) metti(r, c, 't', st);
+        if(tutti || (fuori && r === r2) || (t === 'border-bottom' && r === r2) || ((dentro || t === 'border-horizontal') && r < r2)) metti(r, c, 'b', st);
+        if(tutti || (fuori && c === c1) || (t === 'border-left' && c === c1) || ((dentro || t === 'border-vertical') && c > c1)) metti(r, c, 'l', st);
+        if(tutti || (fuori && c === c2) || (t === 'border-right' && c === c2) || ((dentro || t === 'border-vertical') && c < c2)) metti(r, c, 'r', st);
+      }
+    });
+  });
+  return b;
+};
+const xlValore = (v) => {
+  if(!v) return null;
+  if(v.ct && v.ct.t === 'inlineStr' && Array.isArray(v.ct.s)) return v.ct.s.map(x=>x && x.v != null ? x.v : '').join('');
+  return v.v;
+};
+/* il riquadro bloccato: quante righe e colonne */
+const xlBloccati = (sh) => {
+  const f = sh.frozen; if(!f || !f.type || f.type === 'cancel') return [0, 0];
+  const rg = f.range || {};
+  if(f.type === 'row') return [1, 0];
+  if(f.type === 'column') return [0, 1];
+  if(f.type === 'both') return [1, 1];
+  if(f.type === 'rangeRow') return [(+rg.row_focus || 0) + 1, 0];
+  if(f.type === 'rangeColumn') return [0, (+rg.column_focus || 0) + 1];
+  if(f.type === 'rangeBoth') return [(+rg.row_focus || 0) + 1, (+rg.column_focus || 0) + 1];
+  return [0, 0];
+};
+/* nomi dei fogli validi per Excel (max 31 caratteri, niente : \ / ? * [ ]), senza doppioni */
+const xlNomiFogli = (fogli) => {
+  const usati = new Set();
+  return fogli.map((sh, i)=>{
+    let n = String(sh.name || ('Foglio' + (i + 1))).replace(/[:\\\/?*\[\]]/g, ' ').replace(/^'+|'+$/g, '').slice(0, 31).trim() || ('Foglio' + (i + 1));
+    let k = n, j = 2;
+    while(usati.has(k.toLowerCase())){ const suf = ' (' + j++ + ')'; k = n.slice(0, 31 - suf.length) + suf; }
+    usati.add(k.toLowerCase()); return k;
+  });
+};
+/* la formula usa un foglio che non esporto? (allora nel file metto solo il risultato) */
+const xlUsaFoglio = (f, nome) => {
+  const q = "'" + String(nome).replace(/'/g, "''") + "'!";
+  if(f.indexOf(q) >= 0) return true;
+  if(/^[A-Za-z_\u00C0-\u017F][\w.\u00C0-\u017F]*$/.test(nome)){
+    const re = new RegExp('(^|[^\\w.\'\\u00C0-\\u017F])' + nome.replace(/[.]/g, '\\.') + '!', 'i');
+    return re.test(f);
+  }
+  return false;
+};
+
+async function xlsxDaFogli(tutti, ids){
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  if(!window.JSZip) throw new Error('libreria per il file Excel non disponibile');
+  const fogli = tutti.filter(sh=>ids.includes(sh.id));
+  const esclusi = tutti.filter(sh=>!ids.includes(sh.id)).map(sh=>sh.name).filter(Boolean);
+  const nomi = xlNomiFogli(fogli);
+  let formuleInValori = 0;
+
+  /* stili: tabelle senza doppioni */
+  const fonts = ['<font><sz val="10"/><name val="Arial"/></font>'], fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+  const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'], numFmts = [], xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  const idx = (arr, xml) => { let i = arr.indexOf(xml); if(i < 0){ arr.push(xml); i = arr.length - 1; } return i; };
+  const formati = {};
+  const stile = (v, bo) => {
+    v = v || {};
+    const ff = typeof v.ff === 'number' || /^\d+$/.test(String(v.ff || '')) ? XL_CARATTERI[+v.ff] : v.ff;
+    const fs = +v.fs || 10, col = xlRgb(v.fc);
+    const font = '<font>' + (v.bl == 1 ? '<b/>' : '') + (v.it == 1 ? '<i/>' : '') + (v.cl == 1 ? '<strike/>' : '') + (v.un == 1 ? '<u/>' : '')
+      + `<sz val="${fs}"/>` + (col ? `<color rgb="${col}"/>` : '') + `<name val="${xmlEsc(ff || 'Arial')}"/></font>`;
+    const bg = xlRgb(v.bg);
+    const fill = bg ? `<fill><patternFill patternType="solid"><fgColor rgb="${bg}"/><bgColor indexed="64"/></patternFill></fill>` : null;
+    let border = null;
+    if(bo){
+      const lato = (n, x) => x ? `<${n} style="${XL_STILI_BORDO[x.style] || 'thin'}"><color rgb="${xlRgb(x.color) || 'FF000000'}"/></${n}>` : `<${n}/>`;
+      border = '<border>' + lato('left', bo.l) + lato('right', bo.r) + lato('top', bo.t) + lato('bottom', bo.b) + '<diagonal/></border>';
+    }
+    const fa = v.ct && v.ct.fa;
+    let nf = 0;
+    if(fa && fa !== 'General'){
+      if(fa === '@') nf = 49;
+      else { if(!formati[fa]){ formati[fa] = 164 + numFmts.length; numFmts.push(`<numFmt numFmtId="${formati[fa]}" formatCode="${xmlEsc(fa)}"/>`); } nf = formati[fa]; }
+    }
+    const ht = {0:'center', 1:'left', 2:'right'}[v.ht], vt = {0:'center', 1:'top', 2:'bottom'}[v.vt], wrap = v.tb == 2;
+    const fontId = idx(fonts, font), fillId = fill ? idx(fills, fill) : 0, borderId = border ? idx(borders, border) : 0;
+    const al = (ht || vt || wrap) ? '<alignment' + (ht ? ` horizontal="${ht}"` : '') + (vt ? ` vertical="${vt}"` : '') + (wrap ? ' wrapText="1"' : '') + '/>' : '';
+    const xf = `<xf numFmtId="${nf}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"`
+      + (nf ? ' applyNumberFormat="1"' : '') + (fontId ? ' applyFont="1"' : '') + (fillId ? ' applyFill="1"' : '') + (borderId ? ' applyBorder="1"' : '')
+      + (al ? ' applyAlignment="1">' + al + '</xf>' : '/>');
+    return idx(xfs, xf);
+  };
+
+  const zip = new window.JSZip();
+  fogli.forEach((sh, n)=>{
+    const cfg = sh.config || {};
+    const bordi = xlBordi(sh);
+    const celle = {};
+    (sh.celldata || []).forEach(x=>{ if(x && x.v != null) celle[x.r + '_' + x.c] = typeof x.v === 'object' ? x.v : {v:x.v}; });
+    Object.keys(bordi).forEach(k=>{ if(!celle[k]) celle[k] = {}; });
+    let maxR = 0, maxC = 0;
+    const perRiga = {};
+    Object.keys(celle).forEach(k=>{ const [r, c] = k.split('_').map(Number); if(r < 0 || c < 0) return; (perRiga[r] = perRiga[r] || []).push(c); maxR = Math.max(maxR, r); maxC = Math.max(maxC, c); });
+    Object.values(cfg.merge || {}).forEach(u=>{ maxR = Math.max(maxR, u.r + u.rs - 1); maxC = Math.max(maxC, u.c + u.cs - 1); });
+    const rowlen = cfg.rowlen || {}, columnlen = cfg.columnlen || {}, rowhidden = cfg.rowhidden || {}, colhidden = cfg.colhidden || {};
+    Object.keys(rowlen).concat(Object.keys(rowhidden)).forEach(r=>{ if(!perRiga[r]) perRiga[r] = []; });
+    // colonne
+    let cols = '';
+    const ultimaCol = Math.max(maxC, ...Object.keys(columnlen).map(Number).filter(x=>x <= 200), ...Object.keys(colhidden).map(Number).filter(x=>x <= 200), 0);
+    for(let c = 0; c <= ultimaCol; c++){
+      const px = columnlen[c] != null ? +columnlen[c] : 73;
+      const w = Math.max(0.5, Math.round((px - 5) / 7 * 100) / 100);
+      cols += `<col min="${c + 1}" max="${c + 1}" width="${w}" customWidth="1"${colhidden[c] != null ? ' hidden="1"' : ''}/>`;
+    }
+    // righe e celle
+    let righe = '';
+    Object.keys(perRiga).map(Number).sort((a, b)=>a - b).forEach(r=>{
+      let h = '';
+      perRiga[r].sort((a, b)=>a - b).forEach(c=>{
+        const v = celle[r + '_' + c] || {};
+        const ref = xlColonna(c) + (r + 1);
+        const s = stile(v, bordi[r + '_' + c]);
+        const sA = s ? ` s="${s}"` : '';
+        let val = xlValore(v);
+        let f = typeof v.f === 'string' && v.f.trim().charAt(0) === '=' ? v.f.trim().slice(1) : null;
+        if(f && esclusi.some(nm=>xlUsaFoglio(f, nm))){ f = null; formuleInValori++; }
+        // formule "a matrice" nuove di Excel 365 (FILTRO, STACK…): nel file normale darebbero #NOME?, metto il risultato
+        if(f && /(_xlws\.|_xlfn\.|\b(VSTACK|HSTACK|FILTER|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|LET|LAMBDA|TOCOL|TOROW|TAKE|DROP|CHOOSECOLS|CHOOSEROWS|WRAPROWS|WRAPCOLS|EXPAND)\()/i.test(f)) f = null;
+        if(typeof val === 'string' && v.ct && v.ct.t === 'n' && /^\s*-?\d+(\.\d+)?(e[+-]?\d+)?\s*$/i.test(val)) val = +val;
+        if(f){
+          const fx = `<f>${xmlEsc(f)}</f>`;
+          if(typeof val === 'number' && isFinite(val)) h += `<c r="${ref}"${sA}>${fx}<v>${val}</v></c>`;
+          else if(typeof val === 'boolean') h += `<c r="${ref}"${sA} t="b">${fx}<v>${val ? 1 : 0}</v></c>`;
+          else if(typeof val === 'string' && /^#(N\/A|VALUE!|REF!|DIV\/0!|NUM!|NAME\?|NULL!)$/.test(val)) h += `<c r="${ref}"${sA} t="e">${fx}<v>${val}</v></c>`;
+          else h += `<c r="${ref}"${sA} t="str">${fx}<v>${xmlEsc(val == null ? '' : val)}</v></c>`;
+        } else if(val == null || val === ''){
+          if(s) h += `<c r="${ref}"${sA}/>`;
+        } else if(typeof val === 'boolean') h += `<c r="${ref}"${sA} t="b"><v>${val ? 1 : 0}</v></c>`;
+        else if(typeof val === 'number' && isFinite(val)) h += `<c r="${ref}"${sA}><v>${val}</v></c>`;
+        else h += `<c r="${ref}"${sA} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`;
+      });
+      const alt = rowlen[r] != null ? ` ht="${Math.round(+rowlen[r] * 0.75 * 100) / 100}" customHeight="1"` : '';
+      righe += `<row r="${r + 1}"${alt}${rowhidden[r] != null ? ' hidden="1"' : ''}>${h}</row>`;
+    });
+    // riquadri bloccati, griglia
+    const [fr, fc] = xlBloccati(sh);
+    let pane = '';
+    if(fr || fc) pane = `<pane${fc ? ` xSplit="${fc}"` : ''}${fr ? ` ySplit="${fr}"` : ''} topLeftCell="${xlColonna(fc)}${fr + 1}" activePane="${fr && fc ? 'bottomRight' : fr ? 'bottomLeft' : 'topRight'}" state="frozen"/>`;
+    const griglia = sh.showGridLines === 0 || sh.showGridLines === '0' || sh.showGridLines === false ? ' showGridLines="0"' : '';
+    const unite = Object.values(cfg.merge || {}).filter(u=>u && (u.rs > 1 || u.cs > 1))
+      .map(u=>`<mergeCell ref="${xlColonna(u.c)}${u.r + 1}:${xlColonna(u.c + u.cs - 1)}${u.r + u.rs}"/>`);
+    const elenchi = Object.entries(sh.dataVerification || {}).filter(([k, d])=>d && d.type === 'dropdown' && d.value1).map(([k, d])=>{
+      const [r, c] = k.split('_').map(Number);
+      const lista = String(d.value1).split(',').map(x=>x.trim()).join(',');
+      if(lista.length > 250 || isNaN(r) || isNaN(c)) return '';
+      return `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="${xlColonna(c)}${r + 1}"><formula1>"${xmlEsc(lista.replace(/"/g, '""'))}"</formula1></dataValidation>`;
+    }).filter(Boolean);
+    let largTot = 0; for(let c = 0; c <= maxC; c++) largTot += columnlen[c] != null ? +columnlen[c] : 73;
+    const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+      + `<dimension ref="A1:${xlColonna(maxC)}${maxR + 1}"/>`
+      + `<sheetViews><sheetView workbookViewId="0"${griglia}${n === 0 ? ' tabSelected="1"' : ''}>${pane}</sheetView></sheetViews>`
+      + '<sheetFormatPr defaultRowHeight="14.25"/>'
+      + (cols ? `<cols>${cols}</cols>` : '')
+      + `<sheetData>${righe}</sheetData>`
+      + (unite.length ? `<mergeCells count="${unite.length}">${unite.join('')}</mergeCells>` : '')
+      + (elenchi.length ? `<dataValidations count="${elenchi.length}">${elenchi.join('')}</dataValidations>` : '')
+      + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>'
+      + `<pageSetup paperSize="9" orientation="${largTot > 700 ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`
+      + '</worksheet>';
+    zip.file(`xl/worksheets/sheet${n + 1}.xml`, xml);
+  });
+
+  const stili = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + (numFmts.length ? `<numFmts count="${numFmts.length}">${numFmts.join('')}</numFmts>` : '')
+    + `<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders>`
+    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    + `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>`
+    + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  zip.file('xl/styles.xml', stili);
+  zip.file('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<bookViews><workbookView activeTab="0"/></bookViews><sheets>'
+    + nomi.map((nm, i)=>`<sheet name="${xmlEsc(nm)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')
+    + '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + nomi.map((nm, i)=>`<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+    + `<Relationship Id="rId${nomi.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + nomi.map((nm, i)=>`<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+  const blob = await zip.generateAsync({type:'blob', compression:'DEFLATE', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  return {blob, formuleInValori};
+}
+
+/* fogli scelti → HTML per PDF e Word: ogni foglio stretto o allargato per stare nella larghezza della pagina */
+const xlLargPagina = (fmt, orizz) => { const m = MARGINI[(fmt || FORMATO_DEF).margini] || MARGINI.normali; return ((orizz ? 297 : 210) - 2 * m[1]) * 96 / 25.4 - 2; };
+const xlMisure = (sh) => {
+  let maxR = 0, maxC = 0; const m = {};
+  (sh.celldata || []).forEach(x=>{ if(!x || !x.v) return; const v = typeof x.v === 'object' ? x.v : {v:x.v};
+    const val = v.m != null ? v.m : xlValore(v);
+    if((val === undefined || val === null || val === '') && !v.bg) return;
+    m[x.r + '_' + x.c] = v; maxR = Math.max(maxR, x.r); maxC = Math.max(maxC, x.c); });
+  Object.values((sh.config && sh.config.merge) || {}).forEach(u=>{ if(m[u.r + '_' + u.c]){ maxR = Math.max(maxR, u.r + u.rs - 1); maxC = Math.max(maxC, u.c + u.cs - 1); } });
+  const cl = (sh.config && sh.config.columnlen) || {}, ch = (sh.config && sh.config.colhidden) || {};
+  let larg = 0; for(let c = 0; c <= maxC; c++) if(ch[c] == null) larg += cl[c] != null ? +cl[c] : 73;
+  return {m, maxR, maxC, larg};
+};
+const excelHtmlScelti = (s, ids, opz) => {
+  const o = opz || {};
+  const e = x => String(x == null ? '' : x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const fogli = xlFogliOrdinati(s).filter(sh=>ids.includes(sh.id));
+  const disp = xlLargPagina(o.fmt, o.orizz);
+  return fogli.map((sh, i)=>{
+    const {m, maxR, maxC, larg} = xlMisure(sh);
+    const cfg = sh.config || {}, cl = cfg.columnlen || {}, rl = cfg.rowlen || {}, ch = cfg.colhidden || {}, rh = cfg.rowhidden || {};
+    const k = larg > disp ? disp / larg : 1;               // più stretto se non ci sta, mai più grande
+    const px = n => (Math.round(n * k * 10) / 10) + 'px';
+    const unite = cfg.merge || {}, coperte = {};
+    Object.values(unite).forEach(u=>{ for(let r = u.r; r < u.r + u.rs; r++) for(let c = u.c; c < u.c + u.cs; c++) if(r !== u.r || c !== u.c) coperte[r + '_' + c] = 1; });
+    const bordi = xlBordi(sh);
+    const griglia = !(sh.showGridLines === 0 || sh.showGridLines === '0' || sh.showGridLines === false);
+    const lineaB = (x) => x ? `${+x.style === 8 || +x.style === 13 ? 2 : 1}px ${+x.style === 7 ? 'double' : (+x.style === 3 || +x.style === 2) ? 'dotted' : +x.style === 4 ? 'dashed' : 'solid'} ${x.color || '#000'}` : null;
+    let h = `<div class="xl-pdf${i > 0 && o.paginaNuova ? ' st-pb' : ''}">` + (o.titoli ? `<h2>${e(sh.name)}</h2>` : '');
+    h += `<table style="border-collapse:collapse;table-layout:fixed;width:${px(larg)};margin:4px 0 10px;font-size:${px(13.3)}"><colgroup>`;
+    for(let c = 0; c <= maxC; c++) if(ch[c] == null) h += `<col style="width:${px(cl[c] != null ? +cl[c] : 73)}">`;
+    h += '</colgroup>';
+    for(let r = 0; r <= maxR; r++){
+      if(rh[r] != null) continue;
+      h += `<tr style="height:${px(rl[r] != null ? +rl[r] : 19)}">`;
+      for(let c = 0; c <= maxC; c++){
+        if(ch[c] != null || coperte[r + '_' + c]) continue;
+        const v = m[r + '_' + c] || {}, u = unite[r + '_' + c], b = bordi[r + '_' + c] || {};
+        const st = ['padding:0 ' + px(3), 'white-space:nowrap', 'line-height:1.15', 'border:0'];   // senza bordi se il foglio non ha la griglia (come la stampa di Excel)
+        const val = v.m != null ? v.m : xlValore(v);
+        const vuotaDopo = !m[r + '_' + (c + 1)] && !u;
+        st.push('overflow:' + (vuotaDopo && val !== '' && val != null ? 'visible' : 'hidden'));
+        if(v.bg) st.push('background:' + v.bg);
+        if(v.fc) st.push('color:' + v.fc);
+        if(v.bl == 1) st.push('font-weight:bold');
+        if(v.it == 1) st.push('font-style:italic');
+        if(v.un == 1) st.push('text-decoration:underline');
+        if(v.fs) st.push('font-size:' + px(+v.fs * 1.333));
+        if(v.ff && typeof v.ff === 'string') st.push("font-family:'" + v.ff.replace(/'/g, '') + "',serif");
+        if(v.tb == 2){ st[1] = 'white-space:normal'; }
+        if(v.ht == 0) st.push('text-align:center'); else if(v.ht == 2) st.push('text-align:right');
+        else if(v.ht != 1 && ((v.ct && v.ct.t === 'n') || typeof v.v === 'number')) st.push('text-align:right');
+        st.push('vertical-align:' + (v.vt == 1 ? 'top' : v.vt == 0 ? 'middle' : 'bottom'));
+        const g = griglia ? '1px solid #dfe4ea' : null;
+        [['l','left'],['r','right'],['t','top'],['b','bottom']].forEach(([l, n])=>{ const x = lineaB(b[l]) || g; if(x) st.push(`border-${n}:${x}`); });
+        h += `<td${u ? ` rowspan="${u.rs}" colspan="${u.cs}"` : ''} style="${st.join(';')}">${e(val)}</td>`;
+      }
+      h += '</tr>';
+    }
+    return h + '</table></div>';
+  }).join('');
+};
+
+function EsportaExcelModal({doc, sezNome, fmt, onClose}){
+  const fogli = useMemo(()=>xlFogliOrdinati(doc.excel), [doc.excel]);
+  const attivo = (fogli.find(sh=>sh.status == 1) || fogli[0] || {}).id;
+  const [scelti, setScelti] = useState(()=>fogli.map(sh=>sh.id));
+  const [tipo, setTipo] = useState(()=>{ try{ return localStorage.getItem('proloco:xlEsporta') || 'xlsx'; }catch(e){ return 'xlsx'; } });
+  const [orient, setOrient] = useState('auto');
+  const [paginaNuova, setPaginaNuova] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const cambia = (id) => setScelti(s=>s.includes(id) ? s.filter(x=>x !== id) : fogli.map(sh=>sh.id).filter(x=>x === id || s.includes(x)));
+  const nomeFile = ((doc.titolo || 'foglio') + (scelti.length === 1 && fogli.length > 1 ? ' - ' + ((fogli.find(sh=>sh.id === scelti[0]) || {}).name || '') : '')).replace(/[^\w\sàèéìòùÀÈÉÌÒÙ\-]/gi, ' ').replace(/\s+/g, ' ').trim() || 'foglio';
+  const orizzAuto = () => fogli.filter(sh=>scelti.includes(sh.id)).some(sh=>xlMisure(sh).larg > xlLargPagina(fmt, false) * 1.15);
+  const esporta = async () => {
+    if(!scelti.length) return;
+    try{ localStorage.setItem('proloco:xlEsporta', tipo); }catch(e){}
+    setBusy(true); setMsg(null);
+    try{
+      if(tipo === 'xlsx'){
+        const {blob, formuleInValori} = await xlsxDaFogli(fogli, scelti);
+        consegnaFile(blob, nomeFile + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '');
+        if(formuleInValori) setMsg({ok:true, t:`Fatto. ${formuleInValori} ${formuleInValori === 1 ? 'formula usava' : 'formule usavano'} fogli che non hai incluso: lì ho messo il risultato invece della formula.`});
+        else onClose();
+      } else {
+        const orizz = orient === 'auto' ? orizzAuto() : orient === 'orizzontale';
+        const f = {...(fmt || FORMATO_DEF), orient: orizz ? 'landscape' : 'portrait'};
+        const e = x => String(x == null ? '' : x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const inner = `<p class="kicker">${e(sezNome || '')}</p><h1>${e(doc.titolo || 'Foglio')}</h1>`
+          + excelHtmlScelti(doc.excel, scelti, {fmt:f, orizz, titoli: fogli.length > 1, paginaNuova});
+        if(tipo === 'pdf') await exportPdf(doc.titolo || 'Foglio', inner, nomeFile, f);
+        else exportWord(nomeFile, doc.titolo || 'Foglio', inner, f);
+        onClose();
+      }
+    }catch(err){ console.error(err); setMsg({ok:false, t:'Non sono riuscito a creare il file: ' + (err && err.message || err)}); }
+    setBusy(false);
+  };
+  return (
+    <div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget && !busy) onClose();}}>
+      <div className="modal xl-esporta">
+        <h3>Esporta «{doc.titolo || 'Senza titolo'}»</h3>
+        <div className="f">
+          <label>Formato</label>
+          <div className="xl-esp-scelta">
+            {[['xlsx','Excel (.xlsx)'],['pdf','PDF'],['word','Word']].map(([k, t])=>
+              <button key={k} className={'btn sm' + (tipo === k ? ' primary' : '')} onClick={()=>setTipo(k)}>{t}</button>)}
+          </div>
+        </div>
+        <div className="f">
+          <label>Fogli da esportare ({scelti.length} di {fogli.length})</label>
+          <div className="xl-esp-scelta">
+            <button className="btn sm ghost" onClick={()=>setScelti(fogli.map(sh=>sh.id))}>Tutti</button>
+            <button className="btn sm ghost" onClick={()=>setScelti([])}>Nessuno</button>
+            {attivo && fogli.length > 1 && <button className="btn sm ghost" onClick={()=>setScelti([attivo])}>Solo quello aperto</button>}
+          </div>
+          <div className="xl-esp-fogli">
+            {fogli.map(sh=>(
+              <label key={sh.id} className="xl-esp-foglio">
+                <input type="checkbox" checked={scelti.includes(sh.id)} onChange={()=>cambia(sh.id)}/>
+                <span>{sh.name}</span>{sh.id === attivo && <small>aperto</small>}
+              </label>
+            ))}
+          </div>
+        </div>
+        {tipo !== 'xlsx' && (
+          <div className="f">
+            <label>Pagina</label>
+            <div className="xl-esp-scelta">
+              {[['auto','Automatica'],['verticale','Verticale'],['orizzontale','Orizzontale']].map(([k, t])=>
+                <button key={k} className={'btn sm' + (orient === k ? ' primary' : '')} onClick={()=>setOrient(k)}>{t}</button>)}
+            </div>
+            {scelti.length > 1 && <label className="xl-esp-foglio" style={{marginTop:8}}>
+              <input type="checkbox" checked={paginaNuova} onChange={e=>setPaginaNuova(e.target.checked)}/> <span>Ogni foglio su una pagina nuova</span></label>}
+            <div className="spazio-sub">I fogli larghi vengono rimpiccioliti per stare nella pagina.</div>
+          </div>
+        )}
+        {tipo === 'xlsx' && <div className="spazio-sub">Il file si apre con Excel, Numbers o Fogli Google: restano formule, formati, colori, celle unite e riquadri bloccati. Se una formula usa un foglio che non includi, al suo posto metto il risultato.</div>}
+        {msg && <div className="spazio-sub" style={{marginTop:8, color: msg.ok ? 'var(--accent)' : '#a33a30'}}>{msg.t}</div>}
+        <div className="xl-esp-azioni">
+          <button className="btn ghost" disabled={busy} onClick={onClose}>{msg && msg.ok ? 'Chiudi' : 'Annulla'}</button>
+          <button className="btn primary" disabled={busy || !scelti.length} onClick={esporta}>
+            {busy ? 'Preparo il file…' : 'Esporta' + (scelti.length ? (scelti.length === 1 ? ' 1 foglio' : ' ' + scelti.length + ' fogli') : '')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* pezzo di foglio → tabella pulita per i documenti normali (la prima riga fa da intestazione) */
 const tabellaDaHtmlExcel = (html) => {
   const box = document.createElement('div'); box.innerHTML = html || '';
@@ -11958,6 +12339,7 @@ function App(){
   const [fmt,setFmt] = useState(FORMATO_DEF);
   const [modalFmt,setModalFmt] = useState(false);
   const [modalStorico,setModalStorico] = useState(false);
+  const [modalEsportaXl,setModalEsportaXl] = useState(false);
   const [copiaExcel,setCopiaExcel] = useState(null);     // tabella presa da un foglio Excel, da mettere in un documento
   const [sceltaLink,setSceltaLink] = useState(null);     // {quando}: sto scegliendo il documento da collegare
   const [provenienza,setProvenienza] = useState(null);   // documento da cui sono arrivato con un collegamento
@@ -12849,9 +13231,7 @@ function App(){
               <div className="doc-menu-pop">
                 {HAS_FB && membro && <button onClick={()=>{setMenuOpen(false); setModalInvito(true);}}>Invita / link…</button>}
                 <button onClick={()=>{setMenuOpen(false); setModalStorico(true);}}>Versioni precedenti…</button>
-                <button onClick={()=>{setMenuOpen(false); exportWord((doc.titolo||'foglio'), doc.titolo||'Foglio', applicaStampa(docToHtml(doc, sezioni[doc.sezioneId]), doc.stampa), fmt);}}>Esporta Word</button>
-                <button disabled={pdfBusy} onClick={async()=>{ setMenuOpen(false); setPdfBusy(true);
-                  await exportPdf(doc.titolo||'Foglio', applicaStampa(docToHtml(doc, sezioni[doc.sezioneId]), doc.stampa), doc.titolo||'foglio', fmt); setPdfBusy(false); }}>Esporta PDF</button>
+                <button onClick={()=>{setMenuOpen(false); setModalEsportaXl(true);}}>Esporta (Excel, PDF, Word)…</button>
                 <button className="solo-membri" onClick={()=>{setMenuOpen(false); duplicaDoc();}}>Duplica</button>
                 <button className="solo-membri" onClick={()=>{setMenuOpen(false); if(confirm('Trasformarlo in un appunto? Il foglio resta salvato e torna se lo rimetti di tipo Excel.')) patchDoc({tipo:'nota'});}}>Trasforma in appunto</button>
                 {doc.cestinato
@@ -13547,6 +13927,9 @@ function App(){
             setCopiaExcel(null);
             alert('Tabella aggiunta in fondo a "' + (d.titolo || 'documento senza titolo') + '".');
           }}/>
+      )}
+      {modalEsportaXl && doc && doc.tipo === 'excel' && (
+        <EsportaExcelModal doc={doc} sezNome={sezioni[doc.sezioneId] ? sezioni[doc.sezioneId].nome : ''} fmt={fmt} onClose={()=>setModalEsportaXl(false)}/>
       )}
       {modalStorico && doc && (
         <StoricoModal doc={doc} onClose={()=>setModalStorico(false)}
