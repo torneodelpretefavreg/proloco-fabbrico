@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (2) · fogli Excel: scorciatoie da tastiera come in Excel (⌨ Tasti, Ctrl + /)";
+window.APP_VER = "22 dic 2026 (3) · fogli Excel: ▦ Griglia per togliere o rimettere la griglia del foglio";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -7765,7 +7765,9 @@ const caricaFortune = () => {
            .join('(function(f){f&&setTimeout(function(){f(t)})})(e.hooks.afterActivateSheet)');
       // zoom del foglio con le dita / il trackpad: espongo window.__fsZoom = {ora, metti(valore)} dal comando zoom della libreria
       t = t.split('return l.default.createElement("aside",{title:"Zoom settings"').join(
-        'window.__fsZoom={ora:t.zoomRatio||1,metti:function(z){z=Math.max(.3,Math.min(3,Math.round(z*100)/100));n(function(c){var a=Ji(c,c.currentSheetId);null!=a&&(c.luckysheetfile[a].zoomRatio=z,c.zoomRatio=z)},{noHistory:!0})}};' +
+        'window.__fsZoom={ora:t.zoomRatio||1,metti:function(z){z=Math.max(.3,Math.min(3,Math.round(z*100)/100));n(function(c){var a=Ji(c,c.currentSheetId);null!=a&&(c.luckysheetfile[a].zoomRatio=z,c.zoomRatio=z)},{noHistory:!0})},' +
+        // griglia del foglio: accesa / spenta (si salva nel foglio, come in Excel "Visualizza → Griglia")
+        'griglia:t.showGridLines!==!1,metteGriglia:function(v){n(function(c){c.showGridLines=!!v;var a=Ji(c,c.currentSheetId);null!=a&&(c.luckysheetfile[a].showGridLines=v?1:0)})}};' +
         'return l.default.createElement("aside",{title:"Zoom settings"');
       metti(URL.createObjectURL(new Blob([t], {type:'text/javascript'})));
     }).catch(()=>metti(FS_BASE + 'index.umd.min.js'));
@@ -7792,7 +7794,7 @@ const XL_TASTI = [
     ['Ctrl + 9', 'nascondi le righe'], ['Ctrl + 0', 'nascondi le colonne'], ['Ctrl + Maiusc + 9', 'mostra le righe nascoste'], ['Ctrl + Maiusc + 0', 'mostra le colonne nascoste']]],
   ['Modifica', [
     ['Ctrl + C / X / V', 'copia / taglia / incolla'], ['Ctrl + Z', 'annulla'], ['Ctrl + Y', 'ripeti'],
-    ['Ctrl + F', 'cerca'], ['Ctrl + H', 'sostituisci'], ['Ctrl + S', 'si salva da solo'], ['Ctrl + /', 'questo elenco']]],
+    ['Ctrl + F', 'cerca'], ['Ctrl + H', 'sostituisci'], ['Ctrl + S', 'si salva da solo'], ['Ctrl + Maiusc + G', 'mostra / nascondi la griglia'], ['Ctrl + /', 'questo elenco']]],
 ];
 const xlStaScrivendo = (area) => { const b = area && area.querySelector('.luckysheet-input-box'); return !!(b && b.style.zIndex && b.style.zIndex !== '-1'); };
 const xlNomeCol = (c) => { let s = ''; c++; while(c > 0){ const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
@@ -8122,6 +8124,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
       if(!mod && !e.altKey && !(e.shiftKey && code === 'Space')) return;
       if(mod && (k === '/' || code === 'Slash' && !e.shiftKey)){ e.preventDefault(); e.stopPropagation(); setAiutoTasti(true); return; }
       if(mod && code === 'KeyS'){ e.preventDefault(); e.stopPropagation(); setAvviso('Non serve: il foglio si salva da solo ✓'); return; }
+      if(mod && e.shiftKey && code === 'KeyG'){ e.preventDefault(); e.stopPropagation(); const f = window.__fsZoom; if(f && f.metteGriglia) f.metteGriglia(!f.griglia); return; }
       if(xlStaScrivendo(area)) return;                 // dentro una cella valgono i tasti normali
       let sel = null; try{ sel = api.getSelection(); }catch(err){}
       if(!sel || !sel.length) return;
@@ -8355,6 +8358,8 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
             <span className="chi">{presenti.length === 1 ? 'C\'è anche ' + presenti[0].nome : 'Ci sono anche ' + presenti.map(a=>a.nome).join(', ')}</span>
           </span>
         )}
+        {lib && <button className="btn sm" onClick={()=>{ const f = window.__fsZoom; if(f && f.metteGriglia){ f.metteGriglia(!f.griglia); } else setAvviso('Griglia: aggiorna la pagina e riprova'); }}
+          title="Mostra o nascondi la griglia di questo foglio (le righe grigie tra le celle; i bordi che hai messo tu restano)">▦ Griglia</button>}
         <button className="btn sm hide-mobile" onClick={()=>setAiutoTasti(true)} title="Scorciatoie da tastiera (Ctrl + /)">⌨ Tasti</button>
         <button className="btn sm" onClick={copia} title="Copia le celle scelte, da incollare in un documento o in una mail">⧉ Copia</button>
         <button className="btn sm" onClick={inDocumento} title="Metti le celle scelte in fondo a un altro documento, come tabella">→ In un documento…</button>
