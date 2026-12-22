@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (8) · Excel: esporta solo i fogli che scegli, in Excel (.xlsx), PDF o Word";
+window.APP_VER = "22 dic 2026 (9) · Excel: esporta solo i fogli che scegli, in Excel (.xlsx), PDF o Word";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -8319,7 +8319,8 @@ const excelHtmlScelti = (s, ids, opz) => {
     const bordi = xlBordi(sh);
     const griglia = !(sh.showGridLines === 0 || sh.showGridLines === '0' || sh.showGridLines === false);
     const lineaB = (x) => x ? `${+x.style === 8 || +x.style === 13 ? 2 : 1}px ${+x.style === 7 ? 'double' : (+x.style === 3 || +x.style === 2) ? 'dotted' : +x.style === 4 ? 'dashed' : 'solid'} ${x.color || '#000'}` : null;
-    let h = `<div class="xl-pdf${i > 0 && o.paginaNuova ? ' st-pb' : ''}" style="overflow:hidden;max-width:100%">`   // il testo che sborda a destra non deve allargare la pagina + (o.titoli ? `<h2>${e(sh.name)}</h2>` : '');
+    // overflow nascosto: il testo che sborda a destra non deve allargare la pagina
+    let h = `<div class="xl-pdf${i > 0 && o.paginaNuova ? ' st-pb' : ''}" style="overflow:hidden;max-width:100%">` + (o.titoli ? `<h2>${e(sh.name)}</h2>` : '');
     h += `<table style="border-collapse:collapse;table-layout:fixed;width:${px(larg)};margin:4px 0 10px;font-size:${px(13.3)}"><colgroup>`;
     for(let c = 0; c <= maxC; c++) if(ch[c] == null) h += `<col style="width:${px(cl[c] != null ? +cl[c] : 73)}">`;
     h += '</colgroup>';
