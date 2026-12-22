@@ -1,7 +1,7 @@
 /* Service worker — Pro Loco Fabbrico · Piani
    Tiene sul telefono la pagina e le librerie, così l'app si apre anche senza rete.
    I dati non passano di qui: li tiene l'app (copia locale + coda delle modifiche). */
-const CACHE = "piani-v1";
+const CACHE = "piani-v2";
 const PAGINA = "./index.html";
 const SCOCCA = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const LIBRERIE = [
@@ -12,6 +12,7 @@ const LIBRERIE = [
   "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js",
   "https://unpkg.com/@babel/standalone@7.26.4/babel.min.js",
   "https://unpkg.com/@fortune-sheet/react@1.0.4/dist/index.umd.min.js",
+  "https://unpkg.com/@fortune-sheet/react@1.0.4/dist/index.umd.min.js?it=2",
   "https://unpkg.com/@fortune-sheet/react@1.0.4/dist/index.umd.min.css",
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
@@ -60,7 +61,8 @@ self.addEventListener("fetch", (e) => {
 
   // librerie e caratteri: quelli salvati subito (hanno la versione nell'indirizzo), altrimenti rete e li salvo
   if (ESTERNI.indexOf(url.hostname) >= 0) {
-    e.respondWith(caches.match(req).then((r) => r || fetch(req).then((x) => metti(req, x))));
+    // una copia "opaca" (salvata da un <script>) non va bene per chi la legge come testo: in quel caso vado in rete
+    e.respondWith(caches.match(req).then((r) => (r && !(r.type === "opaque" && req.mode === "cors")) ? r : fetch(req).then((x) => metti(req, x))));
   }
   // tutto il resto (database, accesso) passa senza toccarlo
 });

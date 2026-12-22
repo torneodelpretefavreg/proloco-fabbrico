@@ -34,7 +34,7 @@ window.FIREBASE_CONFIG = {
 };
 window.DB_ROOT = "proloco";        // ramo del Realtime Database (lo stesso nome usato nelle regole)
 window.APP_NOME = "Pro Loco Fabbrico";      // nome mostrato in alto e nella pagina di accesso: mettici quello della tua pro loco
-window.APP_VER = "22 dic 2026 (4) · fogli Excel: nastro come in Excel (Home, Inserisci, Formule, Dati, Visualizza), formule in italiano, numeri con la virgola";
+window.APP_VER = "22 dic 2026 (5) · fogli Excel: griglia e zoom funzionano anche dove il telefono teneva una vecchia copia della libreria";
 window.AUTH_EMAIL = "";            // email precompilata al login (facoltativa)
 </script>
 
@@ -7769,8 +7769,10 @@ const caricaFortune = () => {
       s.onerror = () => { fsPromessa = null; s.remove(); ko(new Error('rete')); };
       document.head.appendChild(s);
     };
-    // la scarico come testo per cambiare il carattere predefinito (Arial al posto di Times New Roman)
-    fetch(FS_BASE + 'index.umd.min.js').then(r=>{ if(!r.ok) throw new Error('http'); return r.text(); }).then(t=>{
+    // la scarico come testo per adattarla (carattere, italiano, zoom, griglia…). Indirizzo con "?it=2": così non prendo
+    // una vecchia copia salvata dal telefono in una forma che non si può leggere (quella faceva saltare griglia e zoom)
+    const scarica = (u) => fetch(u, {mode: 'cors', cache: 'no-cache'}).then(r=>{ if(!r.ok || r.type === 'opaque') throw new Error('http'); return r.text(); });
+    scarica(FS_BASE + 'index.umd.min.js?it=2').catch(()=>scarica(FS_BASE + 'index.umd.min.js?it=2&t=' + Date.now())).then(t=>{
       t = t.split('fontarray:["Times New Roman","Arial"').join('fontarray:["Arial","Times New Roman"')
            .split('fontjson:{"times new roman":0,arial:1').join('fontjson:{"times new roman":1,arial:0');
       // la libreria crea gli id dei fogli nuovi con una funzione di Node che nel browser non c'è (il "+" dei fogli bloccava tutto):
@@ -7788,7 +7790,7 @@ const caricaFortune = () => {
         'griglia:t.showGridLines!==!1,metteGriglia:function(v){n(function(c){c.showGridLines=!!v;var a=Ji(c,c.currentSheetId);null!=a&&(c.luckysheetfile[a].showGridLines=v?1:0)})}};' +
         'return l.default.createElement("aside",{title:"Zoom settings"');
       metti(URL.createObjectURL(new Blob([t], {type:'text/javascript'})));
-    }).catch(()=>metti(FS_BASE + 'index.umd.min.js'));
+    }).catch(()=>{ window.__fsNonAdattata = true; metti(FS_BASE + 'index.umd.min.js'); });
   });
   return fsPromessa;
 };
@@ -8559,7 +8561,7 @@ function ExcelFoglio({doc, onSalva, onTitolo, onChiudi, onCopiaInDoc, onMenu, sa
             <button className="az" onClick={()=>setAiutoFormule(true)} title="Le formule principali, con esempi (puoi scriverle in italiano)"><b>fx</b> Tutte le formule…</button>
           </>)}
           {scheda === 'visualizza' && (<>
-            <button className="az" onClick={()=>{ const f = window.__fsZoom; if(f && f.metteGriglia) f.metteGriglia(!f.griglia); else setAvviso('Griglia: aggiorna la pagina e riprova'); }}
+            <button className="az" onClick={()=>{ const f = window.__fsZoom; if(f && f.metteGriglia) f.metteGriglia(!f.griglia); else setAvviso('Griglia non disponibile: la libreria dei fogli non si è caricata bene. Ricarica la pagina con la rete attiva.'); }}
               title="Mostra o nascondi la griglia di questo foglio (Ctrl + Maiusc + G); i bordi che hai messo tu restano">▦ Griglia</button>
             <button className="az" onClick={()=>{ const f = window.__fsZoom; if(f) f.metti(1); }} title="Zoom al 100% (con le dita, il pizzico o Ctrl + rotella lo cambi)">100%</button>
             <button className="az" onClick={()=>setAiutoTasti(true)} title="Scorciatoie da tastiera (Ctrl + /)">⌨ Tasti</button>
