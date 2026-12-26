@@ -635,7 +635,11 @@ const EXTRA_APPS = [
   { icon:"✏️", name:"Area riservata del sito",
     desc:"Modifica eventi, articoli, lotteria e contatti; statistiche delle visite, iscrizioni online e newsletter. Stesso utente del gestionale.",
     url:"https://www.prolocofabbrico.it/admin.html",
-    tags:["Sito","Gestione","Firebase"], group:"Pro Loco Fabbrico", locked:true }
+    tags:["Sito","Gestione","Firebase"], group:"Pro Loco Fabbrico", locked:true },
+  { icon:"⚽", name:"Hub Futsal",
+    desc:"L'hub con i programmi del Futsal Fabbrico e del Torneo del Prete.",
+    url:"https://torneodelpretefavreg.github.io/hub/",
+    tags:["Futsal","Hub"], group:"Altri hub", locked:true }
 ];
 
 const K_APPS  = "proloco_apps_v1";
@@ -977,11 +981,12 @@ function startSync(){
     const v = snap.exists ? snap.data() : null;
     const localRec = readJSON(K_APPS, null);
 
-    if(v && v.list && (v.mig || 0) < 8 && !cached){
+    if(v && v.list && (v.mig || 0) < 9 && !cached){
       // aggiornamento una tantum: la Cassa passa alla nuova app multi-evento,
       // poi aggiungo le app di EXTRA_APPS che mancano (Cassa, Vigilia, Piani, Inventory,
       // e dalla versione 7 sito pubblico, pannello di modifica e area admin del sito;
-      // dalla 8 il pannello Pages CMS e l'area admin diventano un'unica "Area riservata del sito")
+      // dalla 8 il pannello Pages CMS e l'area admin diventano un'unica "Area riservata del sito";
+      // dalla 9 il collegamento all'hub del Futsal)
       // e la card della Cassa prende nome, descrizione ed etichette della nuova CassaPro
       const nuovaCassa = EXTRA_APPS[0];
       apps = v.list.map(function(a){
@@ -1052,7 +1057,7 @@ function startSync(){
 }
 
 function saveApps(){
-  const rec = {list:apps, ts:Date.now(), mig:8};
+  const rec = {list:apps, ts:Date.now(), mig:9};
   localStorage.setItem(K_APPS, JSON.stringify(rec));
   if(ref) ref.doc("apps").set(clean(rec)).catch(function(err){
     toast("Programmi non salvati sul database: " + (err && err.message ? err.message : "errore"));
