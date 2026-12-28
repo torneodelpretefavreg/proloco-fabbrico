@@ -93,6 +93,12 @@
   .pl-lbl{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);margin:14px 0 6px}
   .pl-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
   .pl-quando{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+  .pl-datef{position:relative;min-width:0}
+  .pl-datef .pl-input{width:100%;padding-right:38px;min-height:40px}
+  .pl-datef.err .pl-input{border-color:var(--danger,#b54343);background:#fbeeee}
+  .pl-datef-cal{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;color:var(--ink-3,#8a8a82);cursor:pointer;border-radius:8px;overflow:hidden}
+  .pl-datef-cal:hover{background:rgba(0,0,0,.05);color:var(--brand,#1f6fb0)}
+  .pl-datef-cal input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0;font-size:16px}
   .pl-input[type=date],.pl-input[type=time]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;min-height:40px;text-align:left}
   .pl-input::-webkit-date-and-time-value{text-align:left}
   .pl-row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -610,7 +616,7 @@
     .pg-subbtn{padding:4px 6px}
     .pl-sub-meta{grid-template-columns:1fr 1fr;padding-left:0}
     .pl-quando{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
-    .pl-input[type=date],.pl-input[type=time]{min-height:46px}
+    .pl-input[type=date],.pl-input[type=time],.pl-datef .pl-input{min-height:46px}
     .pl-icon.sm{width:32px;height:32px}
     .pl-aree{padding-left:8px}
     .pg-bar{top:12px;height:28px}
@@ -687,7 +693,7 @@ const NOTIFY_URL = "https://proloco-notifiche.davide-lodi69.workers.dev/";
 const VAPID_KEY = "BPYLNk7LJoBDFeQRNNoVXqBBULoXztMNhzbbtqSmQMuxG07cTyOKERDK30COlNYdfEOAdCR91JtD3PTMANhsuZI";
 const ENTE = "Pro Loco Fabbrico";
 // versione dell'app: ad ogni pubblicazione va aggiornata insieme a version.json
-const APP_VERSION = "2026.12.23-1";
+const APP_VERSION = "2026.12.28-1";
 
 /* ===================================================================== */
 const CONFIGURATO = !!firebaseConfig.apiKey && !/INCOLLA/i.test(firebaseConfig.apiKey);
@@ -1023,6 +1029,69 @@ function Swatches({ value, onPick, usati }) {
     </div>
   );
 }
+// Campo data che si può scrivere coi numeri (gg/mm/aaaa) oppure scegliere dal calendario.
+// Sul telefono il campo data normale apre solo il calendario: qui si digita e le barre si mettono da sole.
+const dataIt = (k) => (k && /^\d{4}-\d{2}-\d{2}$/.test(k) ? `${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}` : "");
+function leggiData(t, min) {
+  const s = String(t || "").trim(); if (!s) return "";
+  let g, m, a;
+  const parti = s.split(/\D+/).filter(Boolean);
+  if (parti.length >= 2) [g, m, a] = parti;
+  else { const d = parti[0] || ""; if (d.length === 8) { g = d.slice(0, 2); m = d.slice(2, 4); a = d.slice(4); } else if (d.length === 6) { g = d.slice(0, 2); m = d.slice(2, 4); a = d.slice(4); } else if (d.length === 4) { g = d.slice(0, 2); m = d.slice(2, 4); } else return null; }
+  g = +g; m = +m;
+  if (a === undefined) {
+    // senza anno: il più vicino che abbia senso (dopo la data minima, o non troppo nel passato)
+    const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+    a = oggi.getFullYear();
+    const k = (y) => toKey(new Date(y, m - 1, g));
+    if (min ? k(a) < min : daysBetween(new Date(a, m - 1, g), oggi) > 60) a++;
+    if (min && k(a - 1) >= min && daysBetween(fromKey(min), new Date(a - 1, m - 1, g)) < 300) a--;
+  } else a = String(a).length <= 2 ? 2000 + +a : +a;
+  const d = new Date(a, m - 1, g);
+  if (!g || !m || d.getFullYear() !== a || d.getMonth() !== m - 1 || d.getDate() !== g || a < 1990 || a > 2100) return null;
+  return toKey(d);
+}
+function DateField({ value, onChange, min, className = "", wrapClass = "", style, title, vuoto = false }) {
+  const [txt, setTxt] = useState(dataIt(value));
+  const [foc, setFoc] = useState(false);
+  const [err, setErr] = useState(false);
+  const pick = useRef(null);
+  const valRef = useRef(value); valRef.current = value;
+  useEffect(() => { if (!foc) { setTxt(dataIt(value)); setErr(false); } }, [value, foc]);
+  const allinea = () => setTimeout(() => setTxt(dataIt(valRef.current)), 0); // se chi usa il campo corregge la data, mostro quella vera
+  const conferma = (t) => {
+    const k = leggiData(t, min);
+    if (k === "") { if (vuoto) { onChange(""); setErr(false); } else { setTxt(dataIt(value)); } return; }
+    if (k === null) { setErr(true); return; }
+    setErr(false); setTxt(dataIt(k)); if (k !== value) onChange(k); allinea();
+  };
+  const scrivi = (v) => {
+    // solo cifre: aggiungo io le barre (gg/mm/aaaa)
+    v = v.replace(/\/{2,}/g, "/"); // la barra l'avevo già messa io
+    let t = v;
+    // se la persona mette le barre da sola (es. 2/1/27) lascio com'è e capisco all'uscita
+    if (/^\d*$|^\d{2}\/\d{0,2}$|^\d{2}\/\d{2}\/\d{0,4}$/.test(v) && v.length >= txt.length) {
+      const c = v.replace(/\D/g, "").slice(0, 8);
+      t = c.length > 4 ? `${c.slice(0, 2)}/${c.slice(2, 4)}/${c.slice(4)}` : c.length > 2 ? `${c.slice(0, 2)}/${c.slice(2)}` : c;
+      if ((c.length === 2 || c.length === 4) && (v.length > txt.length || v.endsWith("/"))) t += "/";
+    }
+    setTxt(t); setErr(false);
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(t)) { const k = leggiData(t, min); if (k && k !== value && (!min || k >= min)) onChange(k); }
+  };
+  const apriCalendario = () => { const el = pick.current; if (!el) return; try { if (el.showPicker) { el.showPicker(); return; } } catch (e) {} el.focus(); el.click(); };
+  return (
+    <div className={"pl-datef " + wrapClass + (err ? " err" : "")} style={style}>
+      <input className={"pl-input " + className} type="text" inputMode="numeric" autoComplete="off" placeholder="gg/mm/aaaa" title={title || "Scrivi la data (es. 24/12/2026) o tocca il calendario"}
+        value={txt} onFocus={() => setFoc(true)} onBlur={e => { setFoc(false); conferma(e.target.value); }}
+        onChange={e => scrivi(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); conferma(e.target.value); e.target.blur(); } }} />
+      <span className="pl-datef-cal" title="Scegli dal calendario" onClick={apriCalendario}>
+        <Icon name="calendar" size={15} />
+        <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ""} min={min} onChange={e => { if (e.target.value) { setTxt(dataIt(e.target.value)); setErr(false); onChange(e.target.value); } }} />
+      </span>
+    </div>
+  );
+}
+
 function Toggle({ on, onChange, children }) {
   return <div className={"pl-toggle" + (on ? " on" : "")} onClick={() => onChange(!on)}><div className="sw" /><span style={{ fontSize: 13.5 }}>{children}</span></div>;
 }
@@ -2346,8 +2415,8 @@ function EsportaCalendario({ attivita, buMap, utMap, me, filtriTesto, modo, curs
             </div>
           ) : (
             <div className="pl-row2" style={{ marginTop: 8 }}>
-              <div><label className="pl-lbl">Dal</label><input className="pl-input" type="date" value={daC} onChange={e => e.target.value && setDaC(e.target.value)} /></div>
-              <div><label className="pl-lbl">Al</label><input className="pl-input" type="date" value={aC} min={daC} onChange={e => e.target.value && setAC(e.target.value)} /></div>
+              <div><label className="pl-lbl">Dal</label><DateField value={daC} onChange={v => v && setDaC(v)} /></div>
+              <div><label className="pl-lbl">Al</label><DateField value={aC} min={daC} onChange={v => v && setAC(v)} /></div>
             </div>
           )}
           <label className="pl-lbl">Formato</label>
@@ -3004,7 +3073,7 @@ function ReminderView({ promemoria, utenti, utMap, uid, me, avviso }) {
       </div>
       <div className="pr-add">
         <input className="pl-input" placeholder="Aggiungi un promemoria…" value={testo} onChange={e => setTesto(e.target.value)} onKeyDown={e => e.key === "Enter" && aggiungi()} />
-        <input className="pl-input pr-date" type="date" value={scad} onChange={e => setScad(e.target.value)} />
+        <DateField wrapClass="pr-date" value={scad} vuoto onChange={v => setScad(v)} />
         <select className="pl-select" value={chi || ""} onChange={e => setChi(e.target.value)}>
           {utenti.map(u => <option key={u.id} value={u.id}>{u.id === uid ? "A me" : u.nome}</option>)}
         </select>
@@ -3085,9 +3154,9 @@ function ActivityModal({ draft, setDraft, bus, utenti, utMap, uid, isAdmin, live
           </div>
 
           <div className="pl-quando">
-            <div><label className="pl-lbl">{draft.milestone ? "Data" : "Inizio"}</label><input className="pl-input" type="date" value={draft.inizio} onChange={e => cambiaInizio(e.target.value)} /></div>
+            <div><label className="pl-lbl">{draft.milestone ? "Data" : "Inizio"}</label><DateField value={draft.inizio} onChange={cambiaInizio} /></div>
             <div><label className="pl-lbl">Ora inizio</label><input className="pl-input" type="time" value={draft.ora || ""} onChange={e => cambiaOra(e.target.value)} /></div>
-            {!draft.milestone && <div><label className="pl-lbl">Fine / scadenza</label><input className="pl-input" type="date" value={draft.fine} min={draft.inizio} onChange={e => cambiaFine(e.target.value)} /></div>}
+            {!draft.milestone && <div><label className="pl-lbl">Fine / scadenza</label><DateField value={draft.fine} min={draft.inizio} onChange={cambiaFine} /></div>}
             <div><label className="pl-lbl">Ora fine</label><input className="pl-input" type="time" value={draft.oraFine || ""} onChange={e => set({ oraFine: e.target.value })} /></div>
           </div>
           {(draft.ora || draft.oraFine) && <div className="pl-hint" style={{ marginTop: 6, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -3187,7 +3256,7 @@ function ActivityModal({ draft, setDraft, bus, utenti, utMap, uid, isAdmin, live
                     <option value="">Chi se ne occupa?</option>
                     {utenti.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
                   </select>
-                  <input className={"pl-input" + (tardi ? " late" : "")} type="date" value={s.scadenza || ""} title="Scadenza" onChange={e => cambia({ scadenza: e.target.value || null })} />
+                  <DateField className={tardi ? "late" : ""} value={s.scadenza || ""} vuoto title="Scadenza (gg/mm/aaaa)" onChange={v => cambia({ scadenza: v || null })} />
                 </div>
               </div>
             );
